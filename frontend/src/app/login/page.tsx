@@ -1,6 +1,8 @@
 'use client';
 
 import { PageTransition } from '@/shared/ui/PageTransition';
+import { AuthForm } from '@/shared/ui/AuthForm';
+import { isAxiosError } from 'axios';
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,6 +15,7 @@ export default function LoginPage() {
   const router = useRouter();
   const login = useLogin();
   const vkAuthorize = useVkAuthorize();
+  const errorStatus = isAxiosError(login.error) ? login.error.response?.status : undefined;
   const {
     register,
     handleSubmit,
@@ -37,7 +40,7 @@ export default function LoginPage() {
             <h1 className="text-[32px] font-bold text-slate mb-2">Вход</h1>
             <p className="text-lg text-body mb-8">Войдите в аккаунт для доступа к поиску</p>
 
-            <form onSubmit={handleSubmit(onSubmit)} noValidate>
+            <AuthForm onSubmit={handleSubmit(onSubmit)}>
               <div className="mb-4">
                 <label
                   htmlFor="identifier"
@@ -48,13 +51,15 @@ export default function LoginPage() {
                 <input
                   type="text"
                   id="identifier"
+                  aria-invalid={Boolean(errors.identifier)}
+                  aria-describedby={errors.identifier ? 'login-identifier-error' : undefined}
                   {...register('identifier')}
                   autoComplete="off"
                   className="block w-full rounded-full px-3 py-[10px] text-[15px] text-slate bg-ivory border border-border-input transition-colors focus:outline-none focus:border-border-default"
                   placeholder="Логин или email"
                 />
                 {errors.identifier && (
-                  <p className="text-[13px] text-clay mt-[6px]">Введите логин или email</p>
+                  <p id="login-identifier-error" className="text-[13px] text-clay mt-[6px]">Введите логин или email</p>
                 )}
               </div>
               <div className="mb-4">
@@ -64,13 +69,15 @@ export default function LoginPage() {
                 <input
                   type="password"
                   id="password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? 'login-password-error' : undefined}
                   {...register('password')}
                   autoComplete="off"
                   className="block w-full rounded-full px-3 py-[10px] text-[15px] text-slate bg-ivory border border-border-input transition-colors focus:outline-none focus:border-border-default"
                   placeholder="Введите пароль"
                 />
                 {errors.password && (
-                  <p className="text-[13px] text-clay mt-[6px]">Введите пароль</p>
+                  <p id="login-password-error" className="text-[13px] text-clay mt-[6px]">Введите пароль</p>
                 )}
               </div>
 
@@ -84,7 +91,11 @@ export default function LoginPage() {
               </div>
 
               {login.isError && (
-                <p className="text-[14px] text-clay mb-4">Неверный логин или пароль</p>
+                <p role="alert" className="text-[14px] text-clay mb-4">
+                  {errorStatus === 401
+                    ? 'Неверный логин или пароль'
+                    : 'Не удалось войти. Попробуйте ещё раз позже.'}
+                </p>
               )}
 
               <button
@@ -94,7 +105,7 @@ export default function LoginPage() {
               >
                 {login.isPending ? 'Вход…' : 'Войти'}
               </button>
-            </form>
+            </AuthForm>
 
             <div className="text-center text-body-muted text-[14px] my-6 relative before:absolute before:top-1/2 before:left-0 before:w-[calc(50%-24px)] before:h-px before:bg-border-light after:absolute after:top-1/2 after:right-0 after:w-[calc(50%-24px)] after:h-px after:bg-border-light">
               или

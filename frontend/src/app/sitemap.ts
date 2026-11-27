@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { BETA_MODE } from '@/shared/config/beta';
 
 const siteUrl = process.env.FRONTEND_BASE_URL || 'http://localhost:3000';
 
@@ -18,7 +19,7 @@ const PUBLIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PUBLIC_ROUTES.map((route) => ({
+  return PUBLIC_ROUTES.filter((route) => !BETA_MODE || route.path !== '/tariffs').map((route) => ({
     url: `${siteUrl}${route.path}`,
     changeFrequency: route.changeFrequency,
     priority: route.priority,

@@ -1,8 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegisterPage from './page';
 
-const state = vi.hoisted(() => ({ push: vi.fn(), mutate: vi.fn(), query: '' }));
+const state = vi.hoisted(() => ({
+  push: vi.fn(), mutate: vi.fn(), query: '', error: null as { isAxiosError: boolean } | null,
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: state.push }),
   useSearchParams: () => new URLSearchParams(state.query),
@@ -14,7 +18,9 @@ vi.mock('@/shared/ui/PageTransition', () => ({
 vi.mock('@/models/payment', () => ({ usePlans: () => ({ data: [] }) }));
 vi.mock('@/models/auth', async (original) => ({
   ...(await original<object>()),
-  useRegister: () => ({ mutate: state.mutate, isPending: false }),
+  useRegister: () => ({
+    mutate: state.mutate, isPending: false, error: state.error, isError: !!state.error,
+  }),
 }));
 
 async function submit() {
@@ -34,6 +40,25 @@ async function submit() {
 beforeEach(() => {
   vi.clearAllMocks();
   state.query = '';
+  state.error = null;
+});
+
+it('renders a disabled POST form on the server', () => {
+  const html = new DOMParser().parseFromString(renderToStaticMarkup(<RegisterPage />), 'text/html');
+  expect(html.querySelector('form')?.method).toBe('post');
+  expect(html.querySelector('#confirmPassword')?.matches(':disabled')).toBe(true);
+  expect(html.querySelector('button[type=submit]')?.matches(':disabled')).toBe(true);
+});
+
+it('allows keyboard consent and exposes the password help and network error', async () => {
+  state.error = { isAxiosError: true };
+  render(<RegisterPage />);
+  const consent = screen.getByRole('checkbox');
+  consent.focus();
+  await userEvent.keyboard(' ');
+  expect(consent).toBeChecked();
+  expect(screen.getByLabelText('Пароль', { exact: true })).toHaveAccessibleDescription(/12/);
+  expect(screen.getByRole('alert')).toHaveTextContent('Попробуйте ещё раз позже');
 });
 
 describe('selected registration plan', () => {

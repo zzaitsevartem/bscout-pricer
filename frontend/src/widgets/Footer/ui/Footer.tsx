@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { BETA_MODE } from '@/shared/config/beta';
 import Image from 'next/image';
 import tgStatic from '@/shared/assets/images/icons/logo-tg-static.svg';
 import tgHover from '@/shared/assets/images/icons/logo-tg-hover.webp';
@@ -30,7 +31,7 @@ const Footer: React.FC = () => {
           {[
             { title: 'Продукт', links: [
               { href: '/search', label: 'Поиск' },
-              { href: '/tariffs', label: 'Тарифы' },
+              { href: '/tariffs', label: BETA_MODE ? 'Закрытая бета' : 'Тарифы' },
               { href: '/faq', label: 'FAQ' },
             ]},
             { title: 'Компания', links: [

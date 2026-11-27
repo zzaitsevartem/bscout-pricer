@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.config import settings
 from src.database import get_db
 from src.middleware.client_ip import client_ip
 from src.modules.auth.model.user import User
@@ -46,6 +47,9 @@ def _client_info(request: Request) -> tuple[str | None, str | None]:
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(body: RegisterRequest, request: Request, db: AsyncSession = Depends(get_db)):
+    if settings.beta_mode:
+        raise HTTPException(status_code=403, detail="Регистрация в закрытую бету пока недоступна.")
+
     existing = await get_user_by_email(db, body.email)
     if existing:
         raise HTTPException(

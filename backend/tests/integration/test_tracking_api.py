@@ -1,9 +1,12 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from src.database import get_db
 from src.main import app
 from src.modules.auth.model.user import PlanEnum, Subscription, User
 from src.modules.auth.service.auth import create_access_token, hash_password
@@ -298,6 +301,35 @@ async def test_trial_plan_blocks_eleventh_tracked_product(client, db_session):
     assert detail["used"] == 10
     assert detail["plan"] == "trial"
     assert "10" in detail["message"]
+
+
+async def test_concurrent_create_and_reactivation_respect_quota(
+    client, db_engine, db_session, monkeypatch
+):
+    user, token = await _make_user(db_session, "track-concurrent-quota@example.com")
+    refs = await _make_dictionaries(db_session)
+    products = await _make_products(db_session, refs, 11, "quota-parallel")
+    await _seed_tracked(db_session, user.id, products[:9])
+    await _seed_tracked(db_session, user.id, products[9:10], is_active=False)
+    dormant = await db_session.scalar(
+        select(TrackedProduct.id).where(TrackedProduct.product_id == products[9].id)
+    )
+    await db_session.commit()
+    factory = async_sessionmaker(db_engine, expire_on_commit=False)
+
+    async def separate_transaction():
+        async with factory.begin() as session:
+            yield session
+
+    headers = _auth(token)
+    with monkeypatch.context() as patches:
+        patches.setitem(app.dependency_overrides, get_db, separate_transaction)
+        created, reactivated = await asyncio.gather(
+            client.post("/api/tracking", json={"product_id": products[10].id}, headers=headers),
+            client.patch(f"/api/tracking/{dormant}", json={"is_active": True}, headers=headers),
+        )
+    assert (created.status_code, reactivated.status_code) in {(201, 402), (402, 200)}
+    assert (await client.get("/api/tracking/usage", headers=headers)).json()["used"] == 10
 
 
 async def test_advanced_plan_allows_500_tracked_products(client, db_session):

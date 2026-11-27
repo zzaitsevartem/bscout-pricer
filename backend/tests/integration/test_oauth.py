@@ -117,9 +117,14 @@ async def _make_user(db, email: str, *, password: str | None = "s3cret-pass-vali
 
 
 async def _state(client, token: str | None = None) -> str:
-    url = AUTHORIZE_URL + ("?purpose=link" if token else "")
-    headers = _auth(token) if token else {}
-    resp = await client.get(url, headers=headers)
+    if token:
+        resp = await client.post(
+            f"{VK_LINK_URL}/authorize",
+            headers=_auth(token),
+            json={"current_password": "s3cret-pass-valid"},
+        )
+    else:
+        resp = await client.get(AUTHORIZE_URL)
     assert resp.status_code == 200, resp.text
     return resp.json()["state"]
 
@@ -156,6 +161,63 @@ async def test_vk_authorize_returns_url_and_state(client, vk_configured):
     assert body["authorize_url"].startswith("https://")
     assert f"state={body['state']}" in body["authorize_url"]
     assert "client_id=51234567" in body["authorize_url"]
+    assert "HttpOnly" in resp.headers["set-cookie"]
+    assert resp.headers["cache-control"] == "no-store"
+
+
+async def test_vk_callback_requires_browser_binding(client, vk_configured, vk_client):
+    state = await _state(client)
+    client.cookies.clear()
+    resp = await client.post(CALLBACK_URL, json={"code": "vk-code", "state": state})
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == "invalid_state"
+    assert vk_client.calls == []
+
+
+async def test_beta_preserves_existing_vk_login_and_blocks_public_registration(
+    client, db_session, vk_configured, vk_client, monkeypatch
+):
+    monkeypatch.setattr(settings, "beta_mode", True)
+    user, _ = await _make_user(db_session, "beta-existing@example.com")
+    db_session.add(UserIdentity(user_id=user.id, provider="vk", provider_user_id="9876"))
+    await db_session.flush()
+
+    vk_client.profile = VKProfile(provider_user_id="9876")
+    existing = await client.post(
+        CALLBACK_URL, json={"code": "vk-code", "state": await _state(client)}
+    )
+    assert existing.status_code == 200
+    assert existing.json()["created"] is False
+
+    vk_client.profile = VKProfile(provider_user_id="1234", email="beta-new@example.com")
+    blocked = await client.post(
+        CALLBACK_URL, json={"code": "vk-code", "state": await _state(client)}
+    )
+    assert blocked.status_code == 403
+    assert blocked.json()["detail"]["code"] == "beta_registration_closed"
+
+    registration = await client.post(
+        "/api/auth/register",
+        json={
+            "email": "beta-new@example.com",
+            "full_name": "Test Beta",
+            "password": "test-only-long",
+        },
+    )
+    assert registration.status_code == 403
+    assert await db_session.scalar(select(User).where(User.email == "beta-new@example.com")) is None
+
+
+async def test_vk_link_authorize_requires_current_password(client, db_session, vk_configured):
+    _, token = await _make_user(db_session, "vk-reauth@example.com")
+    resp = await client.post(
+        f"{VK_LINK_URL}/authorize", headers=_auth(token), json={"current_password": "wrong"}
+    )
+    assert resp.status_code == 401
+    assert "set-cookie" not in resp.headers
+
+    legacy = await client.get(f"{AUTHORIZE_URL}?purpose=link", headers=_auth(token))
+    assert legacy.status_code == 403
 
 
 async def test_vk_authorize_is_unavailable_without_credentials(client, monkeypatch):
@@ -339,6 +401,9 @@ async def test_vk_link_and_unlink_for_authenticated_user(
     assert linked.status_code in (200, 201), linked.text
     assert linked.json()["provider"] == "vk"
     assert linked.json()["provider_user_id"] == "9090"
+    state = await client.get(VK_LINK_URL, headers=_auth(access))
+    assert state.json() == {"linked": True}
+    assert state.headers["cache-control"] == "no-store"
 
     unlinked = await client.request("DELETE", VK_LINK_URL, headers=_auth(access))
     assert unlinked.status_code == 204, unlinked.text

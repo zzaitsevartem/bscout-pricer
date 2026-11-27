@@ -31,7 +31,9 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NODE_ENV=production
 ARG BACKEND_URL=http://backend:8000
-ENV BACKEND_URL=${BACKEND_URL}
+ARG NEXT_PUBLIC_BETA_MODE=false
+ENV BACKEND_URL=${BACKEND_URL} \
+    NEXT_PUBLIC_BETA_MODE=${NEXT_PUBLIC_BETA_MODE}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

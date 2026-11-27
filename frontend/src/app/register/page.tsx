@@ -1,6 +1,8 @@
 'use client';
 
 import { PageTransition } from '@/shared/ui/PageTransition';
+import { AuthForm } from '@/shared/ui/AuthForm';
+import { isAxiosError } from 'axios';
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -11,6 +13,7 @@ import { Header } from '@/widgets/Header/ui/Header';
 import { CircleQuestionMark } from '@/shared/ui/IconSVG';
 import { registerRequestSchema, useRegister } from '@/models/auth';
 import { usePlans } from '@/models/payment';
+import { BETA_MODE } from '@/shared/config/beta';
 
 function formatDays(days: number): string {
   const tail = days % 10;
@@ -46,6 +49,9 @@ function RegisterContent() {
     ? `/subscription?plan=${selectedPlan}`
     : '/account';
   const registerMutation = useRegister();
+  const errorStatus = isAxiosError(registerMutation.error)
+    ? registerMutation.error.response?.status
+    : undefined;
   const plans = usePlans();
   const trialDays = plans.data?.find((plan) => plan.plan === 'trial')?.durationDays ?? 7;
   const [showUsernameHint, setShowUsernameHint] = useState(false);
@@ -85,7 +91,7 @@ function RegisterContent() {
               Создайте аккаунт и получите {formatDays(trialDays)} бесплатного доступа
             </p>
 
-            <form onSubmit={handleSubmit(onSubmit)} noValidate>
+            <AuthForm onSubmit={handleSubmit(onSubmit)}>
               <div className="mb-4">
                 <label
                   htmlFor="full_name"
@@ -209,16 +215,18 @@ function RegisterContent() {
                 <input
                   type="password"
                   id="password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby="register-password-help"
                   {...register('password')}
                   autoComplete="off"
                   className="block w-full rounded-full px-3 py-[10px] text-[15px] text-slate bg-ivory border border-border-input transition-colors focus:outline-none focus:border-border-default"
-                  placeholder="Не менее 6 символов"
+                  placeholder="Не менее 12 символов"
                 />
-                {errors.password && (
-                  <p className="text-[13px] text-clay mt-[6px]">
-                    Пароль должен быть не короче 12 символов
-                  </p>
-                )}
+                <p id="register-password-help" className={errors.password
+                  ? 'text-[13px] text-clay mt-[6px]'
+                  : 'text-[13px] text-body-subtle mt-[6px]'}>
+                  Пароль должен быть не короче 12 символов
+                </p>
               </div>
               <div className="mb-4">
                 <label
@@ -242,14 +250,21 @@ function RegisterContent() {
 
               <div className="mb-6">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" {...register('terms')} autoComplete="off" className="hidden peer" />
-                  <span className="w-[18px] h-[18px] rounded-full border border-body-muted bg-ivory flex items-center justify-center flex-shrink-0 peer-checked:bg-accent peer-checked:border-accent dark:peer-checked:bg-slate dark:peer-checked:border-slate transition-colors">
+                  <input
+                    type="checkbox"
+                    {...register('terms')}
+                    aria-invalid={Boolean(errors.terms)}
+                    aria-describedby={errors.terms ? 'register-terms-error' : undefined}
+                    autoComplete="off"
+                    className="sr-only peer"
+                  />
+                  <span aria-hidden="true" className="w-[18px] h-[18px] rounded-full border border-body-muted bg-ivory flex items-center justify-center flex-shrink-0 peer-checked:bg-accent peer-checked:border-accent peer-checked:[&>svg]:block peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent dark:peer-checked:bg-slate dark:peer-checked:border-slate transition-colors">
                     <svg
                       width="12"
                       height="6"
                       viewBox="0 0 12 6"
                       fill="none"
-                      className="hidden peer-checked:block"
+                      className="hidden"
                     >
                       <path
                         d="M1 3L4 6L11 1"
@@ -272,13 +287,15 @@ function RegisterContent() {
                   </span>
                 </label>
                 {errors.terms && (
-                  <p className="text-[13px] text-clay mt-[6px]">Необходимо принять условия</p>
+                  <p id="register-terms-error" className="text-[13px] text-clay mt-[6px]">Необходимо принять условия</p>
                 )}
               </div>
 
               {registerMutation.isError && (
-                <p className="text-[14px] text-clay mb-4">
-                  Не удалось зарегистрироваться. Возможно, email уже занят.
+                <p role="alert" className="text-[14px] text-clay mb-4">
+                  {errorStatus === 409
+                    ? 'Регистрация не завершена. Проверьте email и логин или попробуйте войти.'
+                    : 'Не удалось зарегистрироваться. Попробуйте ещё раз позже.'}
                 </p>
               )}
 
@@ -289,7 +306,7 @@ function RegisterContent() {
               >
                 {registerMutation.isPending ? 'Создаём…' : 'Создать аккаунт'}
               </button>
-            </form>
+            </AuthForm>
 
             <p className="text-center text-[14px] text-body-muted mt-6">
               Уже есть аккаунт?{' '}
@@ -305,5 +322,15 @@ function RegisterContent() {
 }
 
 export default function RegisterPage() {
+  if (BETA_MODE) return (
+    <>
+      <Header />
+      <main className="max-w-[1200px] mx-auto px-6 py-12">
+        <h1 className="text-[40px] font-semibold text-slate mb-4">Закрытая бета BScout</h1>
+        <p>Регистрация сейчас закрыта. Если у вас уже есть аккаунт, войдите в него.</p>
+        <Link href="/login" className="btn-primary btn-sm mt-4">Войти</Link>
+      </main>
+    </>
+  );
   return <Suspense><RegisterContent /></Suspense>;
 }

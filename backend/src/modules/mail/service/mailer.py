@@ -36,7 +36,7 @@ class ConsoleMailer(Mailer):
     backend = CONSOLE_BACKEND
 
     async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
-        logger.info("mail sent backend=%s to=%s subject=%s", self.backend, to, subject)
+        logger.info("mail skipped backend=%s", self.backend)
         return None
 
 
@@ -128,11 +128,8 @@ class SmtpMailer(Mailer):
         except MailError:
             raise
         except (smtplib.SMTPException, OSError) as exc:
-            raise MailError(
-                f"Не удалось отправить письмо на {to} через {config['host']}:{config['port']}: "
-                f"{exc.__class__.__name__}: {exc}"
-            ) from exc
-        logger.info("mail sent backend=%s to=%s subject=%s", self.backend, to, subject)
+            raise MailError(f"Не удалось отправить письмо: {type(exc).__name__}") from None
+        logger.info("mail sent backend=%s", self.backend)
         return None
 
 

@@ -12,6 +12,8 @@ import type {
   VkAuthResponse,
 } from './schema';
 
+export const VK_LINK_STATE_KEY = 'bscout-vk-link-state';
+
 export const authApi = {
   register: (data: RegisterRequest) => api.post<TokenResponse>('/auth/register', data),
 
@@ -35,8 +37,16 @@ export const authApi = {
   confirmPasswordReset: (data: Omit<PasswordResetConfirm, 'confirm_password'>) =>
     api.post<MessageResponse>('/auth/password-reset/confirm', data),
 
-  vkAuthorize: (purpose: 'login' | 'link' = 'login') =>
-    api.get<VkAuthorizeResponse>('/auth/vk/authorize', { params: { purpose } }),
+  vkAuthorize: () => api.get<VkAuthorizeResponse>('/auth/vk/authorize'),
 
   vkCallback: (data: VkCallbackRequest) => api.post<VkAuthResponse>('/auth/vk/callback', data),
+
+  vkLinkStatus: () => api.get<{ linked: boolean }>('/auth/vk/link'),
+
+  vkLinkAuthorize: (currentPassword: string) =>
+    api.post<VkAuthorizeResponse>('/auth/vk/link/authorize', { current_password: currentPassword }),
+
+  vkLink: (data: VkCallbackRequest) => api.post('/auth/vk/link', data),
+
+  vkUnlink: () => api.delete('/auth/vk/link'),
 };

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { BETA_MODE } from '@/shared/config/beta';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useUnit } from 'effector-react';
@@ -16,7 +17,7 @@ import { HeaderSearch } from './HeaderSearch';
 import { UserMenu } from './UserMenu';
 
 const navItems = [
-  { href: '/tariffs', label: 'Тарифы' },
+  { href: '/tariffs', label: BETA_MODE ? 'Закрытая бета' : 'Тарифы' },
   { href: '/contacts', label: 'Контакты' },
 ];
 

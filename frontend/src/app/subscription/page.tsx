@@ -1,6 +1,7 @@
 'use client';
 
 import { PageTransition } from '@/shared/ui/PageTransition';
+import { BETA_MODE } from '@/shared/config/beta';
 import React, { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -278,12 +279,26 @@ function SubscriptionContent() {
   );
 }
 
+function BetaAccess() {
+  const subscription = useSubscription();
+
+  return (
+    <main className="max-w-[1200px] mx-auto px-6 py-8">
+      <h1 className="text-[40px] font-semibold text-slate mb-4">Доступ к закрытой бете</h1>
+      {subscription.isPending ? <p>Проверяем доступ…</p> : subscription.data ? (
+        <p>Текущий доступ действует до {formatDate(subscription.data.end_date)}.</p>
+      ) : <p>Активного доступа нет.</p>}
+      <p>Покупка и продление подписки сейчас недоступны.</p>
+    </main>
+  );
+}
+
 export default function SubscriptionPage() {
   return (
     <>
       <Header />
       <RequireAuth>
-        <Suspense><SubscriptionContent /></Suspense>
+        {BETA_MODE ? <BetaAccess /> : <Suspense><SubscriptionContent /></Suspense>}
       </RequireAuth>
     </>
   );

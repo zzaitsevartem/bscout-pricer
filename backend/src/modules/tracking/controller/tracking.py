@@ -9,6 +9,7 @@ from src.middleware.subscription_guard import (
     tracked_products_limit_for,
 )
 from src.modules.auth.model.user import Subscription, User
+from src.modules.auth.service.auth import lock_user
 from src.modules.payment.service.plans import get_plan
 from src.modules.shared import get_current_user
 from src.modules.tracking.schema.tracking import (
@@ -137,6 +138,7 @@ async def create_tracked_product(
     if snapshot is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=PRODUCT_NOT_FOUND)
 
+    await lock_user(db, current_user.id)
     existing = await TrackingService.get_by_product(db, current_user.id, payload.product_id)
     if existing is not None and existing.is_active:
         if payload.target_price is not None:
@@ -177,6 +179,7 @@ async def update_tracked_product(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await lock_user(db, current_user.id)
     tracked = await TrackingService.get_by_id(db, current_user.id, tracked_id)
     if tracked is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=TRACKED_NOT_FOUND)
@@ -202,6 +205,7 @@ async def delete_tracked_product(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await lock_user(db, current_user.id)
     tracked = await TrackingService.get_by_id(db, current_user.id, tracked_id)
     if tracked is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=TRACKED_NOT_FOUND)

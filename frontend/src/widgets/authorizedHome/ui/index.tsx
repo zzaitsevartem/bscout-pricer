@@ -8,6 +8,7 @@ import { useTrackingUsage } from '@/models/tracking';
 import { useUnreadNotificationCount } from '@/models/notification';
 import { AuthorizedHero } from './AuthorizedHero';
 import { TariffStrip } from './TariffStrip';
+import { BETA_MODE } from '@/shared/config/beta';
 import { DeviceTracking } from './DeviceTracking';
 import { TrackingOverview } from './TrackingOverview';
 import { QuickAccess } from './QuickAccess';
@@ -22,7 +23,7 @@ export const AuthorizedHome: React.FC = () => {
   return (
     <>
       <AuthorizedHero me={me} used={usage?.used} unread={unread?.unread_count} />
-      <TariffStrip />
+      {!BETA_MODE && <TariffStrip />}
       <TrackingOverview />
       {usage?.plan === 'advanced' && <DeviceTracking />}
       <QuickAccess used={usage?.used} />

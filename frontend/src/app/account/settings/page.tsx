@@ -9,6 +9,7 @@ import { Footer } from '@/widgets/Footer/ui/Footer';
 import { AccountSidebar } from '@/widgets/AccountSidebar/ui/AccountSidebar';
 import { RequireAuth } from '@/shared/lib/RequireAuth';
 import { useUsernameAvailable } from '@/models/auth';
+import { VkIdentitySection } from './VkIdentitySection';
 import {
   useMe,
   useUpdateMe,
@@ -349,6 +350,7 @@ function SettingsContent() {
 
                 {me && <EmailSection me={me} />}
                 {me && <LoginSection me={me} />}
+                {me && <VkIdentitySection verified={Boolean(me.email_verified_at)} />}
               </div>
             </div>
           </main>

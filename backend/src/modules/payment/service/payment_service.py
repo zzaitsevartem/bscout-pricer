@@ -7,7 +7,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.modules.auth.model.user import PlanEnum, Subscription, User
+from src.modules.auth.model.user import PlanEnum, Subscription
 from src.modules.payment.model.payment import Payment
 from src.modules.payment.schema.payment import PaymentQuote
 from src.modules.payment.service import yookassa
@@ -43,10 +43,6 @@ class PaymentService:
         if upgrade_days is not None:
             return f"Переход на тариф BScout «{definition.name_ru}» до конца оплаченного периода"
         return f"Подписка BScout «{definition.name_ru}» на {definition.duration_days} дн."
-
-    @staticmethod
-    async def lock_user(db: AsyncSession, user_id: int) -> None:
-        await db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
 
     @staticmethod
     async def lock_payment(db: AsyncSession, payment_id: int) -> Payment | None:

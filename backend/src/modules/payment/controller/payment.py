@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.config import settings
 from src.database import get_db
 from src.modules.auth.model.user import PlanEnum, Subscription, User
+from src.modules.auth.service.auth import lock_user
 from src.modules.auth.service.email_verification_service import require_verified_email
 from src.modules.payment.model.payment import Payment
 from src.modules.payment.schema.payment import (
@@ -35,8 +36,19 @@ from src.modules.shared.deps import get_current_admin
 router = APIRouter(prefix="/api/payment", tags=["payment"])
 
 
+def require_commercial_mode() -> None:
+    if settings.beta_mode:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "payments_disabled", "message": "Оплата недоступна в закрытой бете."},
+        )
+
+
 @router.get("/plans", response_model=list[PlanResponse])
-async def list_plans():
+async def list_plans(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if settings.beta_mode:
+        return []
     return [
         PlanResponse(
             plan=definition.plan,
@@ -66,7 +78,7 @@ def require_paid_plan(plan: PlanEnum) -> None:
         )
 
 
-@router.get("/quote", response_model=PaymentQuote)
+@router.get("/quote", dependencies=[Depends(require_commercial_mode)], response_model=PaymentQuote)
 async def quote_payment(
     plan: PlanEnum,
     db: AsyncSession = Depends(get_db),
@@ -79,7 +91,7 @@ async def quote_payment(
 
 @router.post(
     "/subscribe",
-    dependencies=[Depends(require_verified_email)],
+    dependencies=[Depends(require_commercial_mode), Depends(require_verified_email)],
     response_model=PaymentResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -90,7 +102,7 @@ async def subscribe(
     current_user: User = Depends(get_current_user),
 ):
     require_paid_plan(body.plan)
-    await PaymentService.lock_user(db, current_user.id)
+    await lock_user(db, current_user.id)
     idempotence_key = PaymentService.build_idempotence_key(
         current_user.id, body.plan, body.idempotence_key
     )
@@ -156,7 +168,11 @@ async def payment_history(
     return await PaymentService.list_payments(db, current_user.id)
 
 
-@router.post("/{payment_id}/confirm", response_model=PaymentResponse)
+@router.post(
+    "/{payment_id}/confirm",
+    dependencies=[Depends(require_commercial_mode)],
+    response_model=PaymentResponse,
+)
 async def confirm_payment(
     payment_id: int,
     db: AsyncSession = Depends(get_db),
@@ -165,7 +181,7 @@ async def confirm_payment(
     payment = await db.get(Payment, payment_id)
     if payment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
-    await PaymentService.lock_user(db, payment.user_id)
+    await lock_user(db, payment.user_id)
     payment = await PaymentService.lock_payment(db, payment_id)
     if payment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
@@ -180,7 +196,7 @@ async def confirm_payment(
     return payment
 
 
-@router.post("/webhook", response_model=WebhookAck)
+@router.post("/webhook", dependencies=[Depends(require_commercial_mode)], response_model=WebhookAck)
 async def provider_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
@@ -254,7 +270,7 @@ async def provider_webhook(
     if remote_status not in (SUCCEEDED, CANCELED, FAILED):
         return WebhookAck(detail="ignored", payment_id=payment.id, status=payment.status)
 
-    await PaymentService.lock_user(db, payment.user_id)
+    await lock_user(db, payment.user_id)
     payment = await PaymentService.lock_payment(db, payment.id)
     if payment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
@@ -277,7 +293,7 @@ async def cancel_subscription(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    await PaymentService.lock_user(db, current_user.id)
+    await lock_user(db, current_user.id)
     result = await db.execute(
         select(Subscription)
         .where(

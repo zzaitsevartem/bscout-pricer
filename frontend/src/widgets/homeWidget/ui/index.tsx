@@ -3,6 +3,7 @@ import Carousel from './Carousel/Carousel';
 import Advantages from './Advantages/Advantages';
 import Dashboard from './Dashboard/Dashboard';
 import Prices from './Prices/Prices';
+import { BETA_MODE } from '@/shared/config/beta';
 import BannerAccount from './BannerAccount/BannerAccount';
 
 export const HomeWidget: React.FC = () => {
@@ -12,7 +13,7 @@ export const HomeWidget: React.FC = () => {
       <Carousel />
       <Advantages />
       <Dashboard />
-      <Prices />
+      {!BETA_MODE && <Prices />}
       <BannerAccount />
     </>
   );

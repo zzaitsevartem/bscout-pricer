@@ -80,6 +80,10 @@ def decode_token(token: str) -> dict | None:
     return payload
 
 
+async def lock_user(db: AsyncSession, user_id: int) -> None:
+    await db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+
+
 async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     result = await db.execute(select(User).where(User.email == email))
     return result.scalar_one_or_none()

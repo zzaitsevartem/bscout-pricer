@@ -3,6 +3,7 @@
 import { PageTransition } from '@/shared/ui/PageTransition';
 import React from 'react';
 import Link from 'next/link';
+import { BETA_MODE } from '@/shared/config/beta';
 import { Header } from '@/widgets/Header/ui/Header';
 import { Footer } from '@/widgets/Footer/ui/Footer';
 import { AccountSidebar } from '@/widgets/AccountSidebar/ui/AccountSidebar';
@@ -57,14 +58,16 @@ function AccountContent() {
                       </div>
                       <p className="text-[15px] text-body-subtle mt-2 mb-0">Продление вручную</p>
                     </div>
-                    <Link href="/subscription" className="btn-secondary btn-sm">Управлять</Link>
+                    <Link href="/subscription" className="btn-secondary btn-sm">
+                      {BETA_MODE ? 'Проверить доступ' : 'Управлять'}
+                    </Link>
                   </>
                 ) : (
                   <>
                     <div>
                       <p className="text-[15px] text-body-subtle mb-0">У вас нет активной подписки</p>
                     </div>
-                    <Link href="/tariffs" className="btn-primary btn-sm">Выбрать тариф</Link>
+                    {!BETA_MODE && <Link href="/tariffs" className="btn-primary btn-sm">Выбрать тариф</Link>}
                   </>
                 )}
               </div>

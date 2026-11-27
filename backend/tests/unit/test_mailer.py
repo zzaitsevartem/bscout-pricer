@@ -104,7 +104,7 @@ async def test_console_mailer_never_raises(caplog):
             text=f"Ссылка: https://bscout.ru/reset-password?token={TOKEN}",
         )
 
-    assert any("user@example.com" in record.getMessage() for record in caplog.records)
+    assert any("mail skipped backend=console" in record.getMessage() for record in caplog.records)
 
 
 async def test_console_mailer_does_not_log_token_or_link(caplog):
@@ -120,7 +120,8 @@ async def test_console_mailer_does_not_log_token_or_link(caplog):
         )
 
     logged = "\n".join(record.getMessage() for record in caplog.records)
-    assert "victim@example.com" in logged
+    assert "victim@example.com" not in logged
+    assert message.subject not in logged
     assert TOKEN not in logged
     assert "reset-password" not in logged
 
@@ -154,7 +155,7 @@ async def test_smtp_mailer_without_credentials_raises_clear_error(monkeypatch):
     assert "smtp_user" in str(exc_info.value)
 
 
-async def test_smtp_mailer_sends_over_ssl_in_a_worker_thread(monkeypatch):
+async def test_smtp_mailer_sends_over_ssl_in_a_worker_thread(monkeypatch, caplog):
     monkeypatch.setattr(settings, "mail_backend", "smtp")
     monkeypatch.setattr(settings, "smtp_host", "smtp.yandex.ru")
     monkeypatch.setattr(settings, "smtp_port", 465)
@@ -165,12 +166,16 @@ async def test_smtp_mailer_sends_over_ssl_in_a_worker_thread(monkeypatch):
     monkeypatch.setattr(smtplib, "SMTP_SSL", _RecordingSmtp)
 
     mailer = get_mailer()
-    await mailer.send(
-        to="user@example.com",
-        subject="Восстановление пароля",
-        text="текст письма",
-        html="<p>текст письма</p>",
-    )
+    with caplog.at_level(logging.INFO, logger="bscout.mail"):
+        await mailer.send(
+            to="user@example.com",
+            subject="Восстановление пароля",
+            text="текст письма",
+            html="<p>текст письма</p>",
+        )
+    assert "mail sent backend=smtp" in caplog.text
+    assert "user@example.com" not in caplog.text
+    assert "Восстановление пароля" not in caplog.text
 
     assert len(_RecordingSmtp.instances) == 1
     sent_smtp = _RecordingSmtp.instances[0]
@@ -197,8 +202,11 @@ async def test_smtp_failure_propagates_and_is_not_swallowed(monkeypatch):
 
     mailer = get_mailer()
 
-    with pytest.raises(MailError):
+    with pytest.raises(MailError) as raised:
         await mailer.send(to="user@example.com", subject="s", text="t")
+    assert "SMTPAuthenticationError" in str(raised.value)
+    assert "user@example.com" not in str(raised.value)
+    assert "bad credentials" not in str(raised.value)
 
 
 def test_password_reset_link_is_built_from_frontend_base_url(monkeypatch):

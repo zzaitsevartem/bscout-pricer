@@ -1,20 +1,20 @@
 import asyncio
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from alembic import context
-
-from src.config import settings
-from src.database import Base
-
 # Реестр всех моделей — единый источник для autogenerate И для create_all в тестах.
 # ДОБАВЛЯЙТЕ каждую новую модель в src/db_metadata.py (иначе её не будет в миграциях).
 import src.db_metadata  # noqa: F401
+from src.config import settings
+from src.database import Base
+from src.modules.auth.service.security import validate_security_settings
 
 config = context.config
+validate_security_settings(settings)
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
 if config.config_file_name is not None:

@@ -7,6 +7,7 @@ import { useUnit } from 'effector-react';
 import { Header } from '@/widgets/Header/ui/Header';
 import { Footer } from '@/widgets/Footer/ui/Footer';
 import { $isAuth } from '@/shared/config/store';
+import { BETA_MODE } from '@/shared/config/beta';
 import { usePlans } from '@/models/payment';
 import type { PlanResponse } from '@/models/payment';
 import { formatTariffAmount } from '@/shared/lib/format';
@@ -59,7 +60,7 @@ const ROWS: { label: string; value: (plan: PlanResponse) => string; bold?: boole
   { label: 'Поддержка', value: (plan) => plan.supportRu },
 ];
 
-export default function TariffsPage() {
+function CommercialTariffsPage() {
   const isAuth = useUnit($isAuth);
   const plans = usePlans();
 
@@ -156,6 +157,22 @@ export default function TariffsPage() {
           Скидка 20% на первый платёж любого платного тарифа. Отмена подписки в любой момент — доступ сохраняется до конца оплаченного периода.
         </p>
       </PageTransition>
+      <Footer />
+    </>
+  );
+}
+
+export default function TariffsPage() {
+  if (!BETA_MODE) return <CommercialTariffsPage />;
+
+  return (
+    <>
+      <Header />
+      <main className="max-w-[1200px] mx-auto px-6 py-12">
+        <h1 className="text-[40px] font-semibold text-slate mb-4">Закрытая бета BScout</h1>
+        <p>Покупка и продление подписки сейчас недоступны.</p>
+        <Link href="/subscription" className="btn-primary btn-sm mt-4">Проверить доступ</Link>
+      </main>
       <Footer />
     </>
   );

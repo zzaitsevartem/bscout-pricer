@@ -74,7 +74,7 @@ export function useConfirmPasswordReset() {
 
 export function useVkAuthorize() {
   return useMutation({
-    mutationFn: () => authApi.vkAuthorize('login'),
+    mutationFn: () => authApi.vkAuthorize(),
     onSuccess: (response) => {
       window.location.href = response.data.authorize_url;
     },
