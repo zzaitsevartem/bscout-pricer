@@ -9,12 +9,19 @@ import type {
   VkCallbackRequest,
 } from './schema';
 
+function clearPrivateSupportCache(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.removeQueries({ queryKey: ['support'] });
+  queryClient.removeQueries({ queryKey: ['admin', 'support'] });
+  queryClient.removeQueries({ queryKey: ['admin', 'private-feedback'] });
+}
+
 export function useRegister() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data: RegisterRequest) => authApi.register(data),
     onSuccess: (response) => {
+      clearPrivateSupportCache(queryClient);
       localStorage.setItem('access_token', response.data.access_token);
       localStorage.setItem('refresh_token', response.data.refresh_token);
       setAuth(true);
@@ -29,6 +36,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: (data: LoginRequest) => authApi.login(data),
     onSuccess: (response) => {
+      clearPrivateSupportCache(queryClient);
       localStorage.setItem('access_token', response.data.access_token);
       localStorage.setItem('refresh_token', response.data.refresh_token);
       setAuth(true);
@@ -87,6 +95,7 @@ export function useVkCallback() {
   return useMutation({
     mutationFn: (data: VkCallbackRequest) => authApi.vkCallback(data),
     onSuccess: (response) => {
+      clearPrivateSupportCache(queryClient);
       localStorage.setItem('access_token', response.data.access_token);
       localStorage.setItem('refresh_token', response.data.refresh_token);
       setAuth(true);

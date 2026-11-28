@@ -8,7 +8,7 @@ from src.middleware.subscription_guard import (
     require_feature,
     tracked_products_limit_for,
 )
-from src.modules.auth.model.user import Subscription, User
+from src.modules.auth.model.user import PlanEnum, User
 from src.modules.auth.service.auth import lock_user
 from src.modules.payment.service.plans import get_plan
 from src.modules.shared import get_current_user
@@ -132,7 +132,7 @@ async def create_tracked_product(
     response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    subscription: Subscription = Depends(require_active_subscription),
+    plan: PlanEnum = Depends(require_active_subscription),
 ):
     snapshot = await TrackingService.product_snapshot(db, payload.product_id)
     if snapshot is None:
@@ -152,7 +152,7 @@ async def create_tracked_product(
     if used >= limit:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=_limit_reached_detail(subscription.plan, limit, used),
+            detail=_limit_reached_detail(plan, limit, used),
         )
 
     if existing is not None:

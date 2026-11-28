@@ -4,10 +4,10 @@ import { DeviceTrackButton } from './DeviceTrackButton';
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
 vi.mock('effector-react', () => ({ useUnit: () => true }));
 vi.mock('@/models/tracking', () => ({
-  useTrackingUsage: () => ({ data: { plan: 'advanced' } }),
   useTrackedDevices: () => ({ data: [{ id: 4 }] }),
   useDeviceTrackingMutation: () => ({ mutate, reset: vi.fn(), isPending: false, isError: false }),
 }));
+vi.mock('@/models/user', () => ({ useUserAccess: () => ({ data: { effective_plan: 'advanced' } }) }));
 vi.mock('./RemoveTrackingDialog', () => ({
   RemoveTrackingDialog: ({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) => (
     <div role="dialog"><button onClick={onConfirm}>Удалить</button><button onClick={onCancel}>Отмена</button></div>

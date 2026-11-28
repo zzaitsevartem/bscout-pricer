@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         // Личные кабинеты, админка и служебные маршруты в индекс не идут.
         // /api закрыт дополнительно на уровне nginx.
-        disallow: ['/account', '/admin', '/api/', '/subscription', '/verify-email', '/reset-password'],
+        disallow: ['/account', '/admin', '/api/', '/invite', '/subscription', '/verify-email', '/reset-password'],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

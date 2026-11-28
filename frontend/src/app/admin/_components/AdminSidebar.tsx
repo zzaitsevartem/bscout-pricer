@@ -57,6 +57,27 @@ const SYSTEM_ITEMS: SidebarItem[] = [
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
     ),
   },
+  {
+    label: 'Приглашения',
+    href: '/admin/invitations',
+    icon: (
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/><path d="M19 8h4m-2-2v4"/></svg>
+    ),
+  },
+  {
+    label: 'Поддержка',
+    href: '/admin/support',
+    icon: (
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 12a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2v-6h4"/><path d="M4 13h4v6H6a2 2 0 0 1-2-2z"/><path d="M9 21h6"/></svg>
+    ),
+  },
+  {
+    label: 'Закрытые отзывы',
+    href: '/admin/feedback',
+    icon: (
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 10h8M8 14h5"/></svg>
+    ),
+  },
 ];
 
 function SidebarLink({ item }: { item: SidebarItem }) {

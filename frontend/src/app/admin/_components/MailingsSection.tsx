@@ -91,9 +91,36 @@ function statusBadge(status: BroadcastStatus): string {
 const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
   pending: 'Ожидает',
   sending: 'Отправка',
-  sent: 'Доставлено',
+  sent: 'Отправлено',
   failed: 'Ошибка',
 };
+
+export function RecipientStatusBadge({ status }: { status: RecipientStatus }) {
+  return (
+    <span
+      className={cn(
+        BADGE_BASE,
+        status === 'sent'
+          ? BADGE_SUCCESS
+          : status === 'failed'
+            ? BADGE_DANGER
+            : status === 'sending'
+              ? BADGE_WARNING
+              : BADGE_DEFAULT,
+      )}
+    >
+      {RECIPIENT_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+export function RecipientDeliveryNote() {
+  return (
+    <p className="mb-3 text-[13px] text-body-muted">
+      Статус «Отправлено» не подтверждает, что письмо попало в почтовый ящик.
+    </p>
+  );
+}
 
 const INPUT_CLASS =
   'w-full border border-border-input bg-ivory px-3 py-2.5 text-[15px] text-slate placeholder:text-body-muted hover:border-slate-soft focus:border-border-default focus:outline-none transition-colors duration-150';
@@ -470,7 +497,7 @@ const RECIPIENT_FILTERS: Array<{ value: RecipientStatus | ''; label: string }> =
   { value: '', label: 'Все' },
   { value: 'pending', label: 'Ожидают' },
   { value: 'sending', label: 'Отправка' },
-  { value: 'sent', label: 'Доставлено' },
+  { value: 'sent', label: RECIPIENT_STATUS_LABELS.sent },
   { value: 'failed', label: 'Ошибки' },
 ];
 
@@ -558,6 +585,8 @@ function BroadcastDetailModal({
             ))}
           </div>
 
+          <RecipientDeliveryNote />
+
           <div className={TABLE_WRAPPER}>
             <table className={TABLE}>
               <thead>
@@ -592,20 +621,7 @@ function BroadcastDetailModal({
                     <tr key={recipient.id}>
                       <td className={cn(TABLE_TD, 'text-body break-all')}>{recipient.email}</td>
                       <td className={TABLE_TD}>
-                        <span
-                          className={cn(
-                            BADGE_BASE,
-                            recipient.status === 'sent'
-                              ? BADGE_SUCCESS
-                              : recipient.status === 'failed'
-                                ? BADGE_DANGER
-                                : recipient.status === 'sending'
-                                  ? BADGE_WARNING
-                                  : BADGE_DEFAULT,
-                          )}
-                        >
-                          {RECIPIENT_STATUS_LABELS[recipient.status]}
-                        </span>
+                        <RecipientStatusBadge status={recipient.status} />
                       </td>
                       <td className={cn(TABLE_TD, 'text-[14px] text-body-subtle')}>
                         {formatDateTime(recipient.sent_at)}

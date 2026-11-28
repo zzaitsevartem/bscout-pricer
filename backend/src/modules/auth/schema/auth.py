@@ -11,6 +11,7 @@ MIN_PASSWORD_LENGTH = 12
 
 class RegisterRequest(BaseModel):
     email: EmailStr
+    invitation_token: str | None = Field(None, min_length=20, max_length=256)
     username: str | None = Field(
         None,
         min_length=3,

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
 from src.modules.auth.model.user import PlanEnum, Subscription, User
+from src.modules.beta_campaign.service.beta_campaign_service import beta_entitlement
 from src.modules.payment.service.plans import PLANS, get_plan, tracked_products_limit
 from src.modules.shared import get_current_user
 
@@ -22,6 +23,7 @@ GATED_FEATURES: dict[str, str] = {
     "price_alerts": "Оповещения о снижении цены",
     "export_reports": "Экспорт отчётов",
 }
+PLAN_RANK = {PlanEnum.trial: 0, PlanEnum.basic: 1, PlanEnum.advanced: 2}
 
 
 def plans_with_feature(feature: str) -> list[str]:
@@ -64,21 +66,24 @@ async def get_active_subscription(db: AsyncSession, user_id: int) -> Subscriptio
 async def require_active_subscription(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Subscription:
-    subscription = await get_active_subscription(db, current_user.id)
-    if subscription is None:
+) -> PlanEnum:
+    plan = await get_current_plan(db, current_user.id)
+    if plan is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=subscription_required_detail(),
         )
-    return subscription
+    return plan
 
 
 async def get_current_plan(db: AsyncSession, user_id: int) -> PlanEnum | None:
     subscription = await get_active_subscription(db, user_id)
-    if subscription is None:
-        return None
-    return subscription.plan
+    beta = await beta_entitlement(db, user_id)
+    if beta["active"] and (
+        subscription is None or PLAN_RANK[subscription.plan] < PLAN_RANK[PlanEnum.advanced]
+    ):
+        return PlanEnum.advanced
+    return subscription.plan if subscription is not None else None
 
 
 async def has_feature(db: AsyncSession, user_id: int, feature: str) -> bool:
@@ -88,26 +93,26 @@ async def has_feature(db: AsyncSession, user_id: int, feature: str) -> bool:
     return bool(getattr(get_plan(plan), feature))
 
 
-def require_feature(feature: str) -> Callable[..., Awaitable[Subscription]]:
+def require_feature(feature: str) -> Callable[..., Awaitable[PlanEnum]]:
     if feature not in GATED_FEATURES:
         raise ValueError(f"unknown gated feature: {feature}")
 
     async def dependency(
         db: AsyncSession = Depends(get_db),
         current_user: User = Depends(get_current_user),
-    ) -> Subscription:
-        subscription = await get_active_subscription(db, current_user.id)
-        if subscription is None:
+    ) -> PlanEnum:
+        plan = await get_current_plan(db, current_user.id)
+        if plan is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=subscription_required_detail(),
             )
-        if not getattr(get_plan(subscription.plan), feature):
+        if not getattr(get_plan(plan), feature):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=feature_unavailable_detail(feature),
             )
-        return subscription
+        return plan
 
     return dependency
 

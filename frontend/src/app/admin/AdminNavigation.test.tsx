@@ -13,7 +13,7 @@ afterEach(() => { history.replaceState(null, '', '/'); route.pathname = '/admin'
 it('provides distinct section routes and marks the current page', () => {
   route.pathname = '/admin/moderation';
   render(<AdminSidebar />);
-  for (const [name, href] of [['Дашборд', '/admin'], ['Пользователи', '/admin/users'], ['Модерация', '/admin/moderation'], ['Импорт офферов', '/admin/import'], ['Парсеры', '/admin/parsers'], ['Рассылки', '/admin/mailings']]) {
+  for (const [name, href] of [['Дашборд', '/admin'], ['Пользователи', '/admin/users'], ['Модерация', '/admin/moderation'], ['Импорт офферов', '/admin/import'], ['Парсеры', '/admin/parsers'], ['Рассылки', '/admin/mailings'], ['Приглашения', '/admin/invitations'], ['Поддержка', '/admin/support'], ['Закрытые отзывы', '/admin/feedback']]) {
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
   }
   expect(screen.getByRole('link', { name: 'Модерация' })).toHaveAttribute('aria-current', 'page');

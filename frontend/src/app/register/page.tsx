@@ -14,6 +14,7 @@ import { CircleQuestionMark } from '@/shared/ui/IconSVG';
 import { registerRequestSchema, useRegister } from '@/models/auth';
 import { usePlans } from '@/models/payment';
 import { BETA_MODE } from '@/shared/config/beta';
+import { readPendingInvitation } from '@/models/betaInvitation';
 
 function formatDays(days: number): string {
   const tail = days % 10;
@@ -42,10 +43,12 @@ const registerFormSchema = registerRequestSchema
 
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
-function RegisterContent() {
+function RegisterContent({ invitationMode = false }: { invitationMode?: boolean }) {
   const router = useRouter();
   const selectedPlan = useSearchParams().get('plan');
-  const destination = selectedPlan === 'basic' || selectedPlan === 'advanced'
+  const destination = invitationMode
+    ? '/invite'
+    : selectedPlan === 'basic' || selectedPlan === 'advanced'
     ? `/subscription?plan=${selectedPlan}`
     : '/account';
   const registerMutation = useRegister();
@@ -72,6 +75,9 @@ function RegisterContent() {
         full_name: data.full_name,
         phone: data.phone || undefined,
         company: data.company || undefined,
+        ...(invitationMode && readPendingInvitation()
+          ? { invitation_token: readPendingInvitation()! }
+          : {}),
       },
       {
         onSuccess: () => router.push(destination),
@@ -322,7 +328,16 @@ function RegisterContent() {
 }
 
 export default function RegisterPage() {
-  if (BETA_MODE) return (
+  const [invitationToken, setInvitationToken] = useState<string | null>(null);
+  const [checkedPendingInvitation, setCheckedPendingInvitation] = useState(false);
+
+  React.useEffect(() => {
+    setInvitationToken(readPendingInvitation());
+    setCheckedPendingInvitation(true);
+  }, []);
+
+  if (BETA_MODE && !checkedPendingInvitation) return null;
+  if (BETA_MODE && !invitationToken) return (
     <>
       <Header />
       <main className="max-w-[1200px] mx-auto px-6 py-12">
@@ -332,5 +347,5 @@ export default function RegisterPage() {
       </main>
     </>
   );
-  return <Suspense><RegisterContent /></Suspense>;
+  return <Suspense><RegisterContent invitationMode={Boolean(invitationToken)} /></Suspense>;
 }

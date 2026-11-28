@@ -14,6 +14,16 @@ export function useMe(options?: { enabled?: boolean }) {
   });
 }
 
+export function useUserAccess(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ['user', 'access'],
+    queryFn: () => userApi.getAccess().then((r) => r.data),
+    enabled: options?.enabled ?? true,
+    retry: false,
+    refetchInterval: (query) => query.state.data?.beta.active ? 30_000 : false,
+  });
+}
+
 export function useUpdateMe() {
   const queryClient = useQueryClient();
 
@@ -96,6 +106,7 @@ export function useCreateSubscription() {
     mutationFn: (data: SubscriptionCreateRequest) => userApi.createSubscription(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user', 'subscription'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'access'] });
     },
   });
 }

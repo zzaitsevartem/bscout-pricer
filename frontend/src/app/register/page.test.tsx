@@ -39,6 +39,7 @@ async function submit() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear();
   state.query = '';
   state.error = null;
 });
@@ -83,4 +84,14 @@ describe('selected registration plan', () => {
       expect(state.push).toHaveBeenCalledWith('/account');
     },
   );
+});
+
+it('includes the pending invite token in the registration body and returns to acceptance', async () => {
+  window.sessionStorage.setItem('bscout-pending-invitation', 'secret');
+  render(<RegisterPage />);
+  await submit();
+  const [body, options] = state.mutate.mock.calls[0];
+  expect(body.invitation_token).toBe('secret');
+  options.onSuccess();
+  expect(state.push).toHaveBeenCalledWith('/invite');
 });

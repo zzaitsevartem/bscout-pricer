@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { PageTransition } from '@/shared/ui/PageTransition';
 import { AdminSidebar } from '@/app/admin/_components/AdminSidebar';
 
-const LEGACY_SECTIONS = ['users', 'moderation', 'import', 'parsers', 'mailings'];
+const LEGACY_SECTIONS = ['users', 'moderation', 'import', 'parsers', 'mailings', 'invitations'];
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();

@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Header } from '@/widgets/Header/ui/Header';
 import { loginRequestSchema, useLogin, useVkAuthorize, type LoginRequest } from '@/models/auth';
+import { readPendingInvitation } from '@/models/betaInvitation';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export default function LoginPage() {
 
   const onSubmit = (data: LoginRequest) => {
     login.mutate(data, {
-      onSuccess: () => router.push('/account'),
+      onSuccess: () => router.push(readPendingInvitation() ? '/invite' : '/account'),
     });
   };
 

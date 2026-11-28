@@ -30,6 +30,7 @@ from src.modules.auth.service.token_service import (
     revoke_session,
     rotate_refresh_token,
 )
+from src.modules.beta_campaign.service.beta_campaign_service import validate_invitation
 from src.modules.shared import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -47,13 +48,27 @@ def _client_info(request: Request) -> tuple[str | None, str | None]:
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(body: RegisterRequest, request: Request, db: AsyncSession = Depends(get_db)):
-    if settings.beta_mode:
-        raise HTTPException(status_code=403, detail="Регистрация в закрытую бету пока недоступна.")
-
     existing = await get_user_by_email(db, body.email)
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=REGISTRATION_REJECTED_DETAIL
+        )
+
+    if settings.beta_mode and body.invitation_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "invitation_required",
+                "message": "Для регистрации нужен код приглашения.",
+            },
+        )
+    if (
+        body.invitation_token is not None
+        and await validate_invitation(db, body.invitation_token, body.email) is None
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "invalid_invitation", "message": "Приглашение недействительно."},
         )
 
     try:

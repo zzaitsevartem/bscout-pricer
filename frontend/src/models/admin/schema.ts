@@ -9,6 +9,53 @@ export const userBriefResponseSchema = z.object({
   created_at: z.string(),
 });
 
+export const betaInvitationStatusSchema = z.enum([
+  'pending',
+  'expired',
+  'accepted',
+  'access_revoked',
+  'revoked',
+]);
+
+export const betaInvitationSchema = z.object({
+  id: z.number(),
+  email: z.string().email(),
+  status: betaInvitationStatusSchema,
+  link_expires_at: z.string().nullable(),
+  accepted_at: z.string().nullable(),
+  access_revoked_at: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export const betaCampaignSummarySchema = z.object({
+  capacity: z.number(),
+  accepted_count: z.number(),
+  remaining_count: z.number(),
+  beta_ends_at: z.string().nullable(),
+});
+
+export const betaInvitationListResponseSchema = betaCampaignSummarySchema.extend({
+  invitations: z.array(betaInvitationSchema),
+});
+
+export const betaInvitationCreateRequestSchema = z.object({
+  email: z.string().email(),
+  link_expires_at: z.string().datetime({ offset: true }),
+});
+
+export const betaInvitationLinkRequestSchema = z.object({
+  link_expires_at: z.string().datetime({ offset: true }),
+});
+
+export const betaInvitationCreatedSchema = betaInvitationSchema.extend({
+  invite_url: z.string().url(),
+  beta_ends_at: z.string().nullable(),
+});
+
+export const betaCampaignUpdateRequestSchema = z.object({
+  beta_ends_at: z.string().datetime({ offset: true }).nullable(),
+});
+
 export const adminStatsResponseSchema = z.object({
   total_users: z.number(),
   active_subscriptions: z.number(),
@@ -223,6 +270,14 @@ export const offerLinkResponseSchema = z.object({
 });
 
 export type UserBriefResponse = z.infer<typeof userBriefResponseSchema>;
+export type BetaInvitationStatus = z.infer<typeof betaInvitationStatusSchema>;
+export type BetaInvitation = z.infer<typeof betaInvitationSchema>;
+export type BetaCampaignSummary = z.infer<typeof betaCampaignSummarySchema>;
+export type BetaInvitationListResponse = z.infer<typeof betaInvitationListResponseSchema>;
+export type BetaInvitationCreateRequest = z.infer<typeof betaInvitationCreateRequestSchema>;
+export type BetaInvitationLinkRequest = z.infer<typeof betaInvitationLinkRequestSchema>;
+export type BetaInvitationCreated = z.infer<typeof betaInvitationCreatedSchema>;
+export type BetaCampaignUpdateRequest = z.infer<typeof betaCampaignUpdateRequestSchema>;
 export type AdminStatsResponse = z.infer<typeof adminStatsResponseSchema>;
 export type OfferImportItem = z.infer<typeof offerImportItemSchema>;
 export type OfferImportRowError = z.infer<typeof offerImportRowErrorSchema>;

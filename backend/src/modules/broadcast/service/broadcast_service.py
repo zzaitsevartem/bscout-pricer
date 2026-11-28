@@ -19,7 +19,7 @@ from src.modules.broadcast.schema.broadcast import (
     BroadcastCreateRequest,
     BroadcastPreviewRequest,
 )
-from src.modules.mail import get_mailer
+from src.modules.mail import MailError, get_mailer
 
 BROADCAST_QUEUE_JOB = "send_broadcast"
 
@@ -99,6 +99,17 @@ async def _emails_for_request(
 
 class BroadcastService:
     @staticmethod
+    def _delivery_mailer():
+        try:
+            mailer = get_mailer()
+            validate = getattr(mailer, "validate_delivery", None)
+            if validate is not None:
+                validate()
+        except MailError as exc:
+            raise BroadcastError(str(exc), 503) from exc
+        return mailer
+
+    @staticmethod
     async def preview(db: AsyncSession, request: BroadcastPreviewRequest) -> dict:
         total, sample = await _emails_for_request(db, request)
         return {"recipient_count": total, "sample_emails": sample}
@@ -138,7 +149,7 @@ class BroadcastService:
 
     @staticmethod
     async def send_test(broadcast: Broadcast, to: str) -> str:
-        mailer = get_mailer()
+        mailer = BroadcastService._delivery_mailer()
         await mailer.send(
             to=to, subject=broadcast.subject, text=broadcast.text, html=broadcast.html
         )
@@ -153,6 +164,8 @@ class BroadcastService:
     async def launch(db: AsyncSession, broadcast: Broadcast) -> Broadcast:
         if broadcast.status is not BroadcastStatus.draft:
             raise BroadcastError("Запустить можно только черновик рассылки", 409)
+
+        BroadcastService._delivery_mailer()
 
         if broadcast.audience == BroadcastAudience.custom:
             emails = normalize_emails(broadcast.recipient_emails)
@@ -295,6 +308,29 @@ class BroadcastService:
                 "reason": broadcast.status.value,
             }
 
+        try:
+            mailer = BroadcastService._delivery_mailer()
+        except BroadcastError as exc:
+            error = str(exc)
+            failed = await db.execute(
+                update(BroadcastRecipient)
+                .where(
+                    BroadcastRecipient.broadcast_id == broadcast_id,
+                    BroadcastRecipient.status.in_(
+                        (RecipientStatus.pending, RecipientStatus.sending)
+                    ),
+                )
+                .values(status=RecipientStatus.failed, error=error)
+                .execution_options(synchronize_session=False)
+            )
+            count = failed.rowcount or 0
+            broadcast.status = BroadcastStatus.failed
+            broadcast.failed_count += count
+            broadcast.error_summary = error
+            broadcast.finished_at = _now()
+            await db.commit()
+            return {"status": "failed", "broadcast_id": broadcast_id, "error": error}
+
         await db.execute(
             update(BroadcastRecipient)
             .where(
@@ -305,8 +341,6 @@ class BroadcastService:
             .execution_options(synchronize_session=False)
         )
         await db.commit()
-
-        mailer = get_mailer()
 
         while True:
             await db.refresh(broadcast)

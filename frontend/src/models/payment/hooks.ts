@@ -29,6 +29,7 @@ export function usePaymentHistory(options?: { enabled?: boolean }) {
       .map((payment) => payment.id);
     if (completed) {
       queryClient.invalidateQueries({ queryKey: ['user', 'subscription'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'access'] });
       queryClient.invalidateQueries({ queryKey: ['tracking'] });
     }
   }, [query.data, queryClient]);
@@ -43,6 +44,7 @@ export function useSubscribe() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['payment', 'history'] });
       queryClient.invalidateQueries({ queryKey: ['user', 'subscription'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'access'] });
     },
   });
 }
@@ -54,6 +56,7 @@ export function useCancelSubscription() {
     mutationFn: () => paymentApi.cancel(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user', 'subscription'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'access'] });
       queryClient.invalidateQueries({ queryKey: ['payment', 'history'] });
     },
   });

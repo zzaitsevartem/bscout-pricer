@@ -107,6 +107,11 @@ async def test_console_mailer_never_raises(caplog):
     assert any("mail skipped backend=console" in record.getMessage() for record in caplog.records)
 
 
+def test_console_mailer_refuses_broadcast_delivery():
+    with pytest.raises(MailNotConfiguredError, match="MAIL_BACKEND=console"):
+        ConsoleMailer().validate_delivery()
+
+
 async def test_console_mailer_does_not_log_token_or_link(caplog):
     mailer = ConsoleMailer()
     message = password_reset_message(TOKEN)
@@ -166,6 +171,7 @@ async def test_smtp_mailer_sends_over_ssl_in_a_worker_thread(monkeypatch, caplog
     monkeypatch.setattr(smtplib, "SMTP_SSL", _RecordingSmtp)
 
     mailer = get_mailer()
+    mailer.validate_delivery()
     with caplog.at_level(logging.INFO, logger="bscout.mail"):
         await mailer.send(
             to="user@example.com",

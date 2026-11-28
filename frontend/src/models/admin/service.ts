@@ -1,6 +1,12 @@
 import { api } from '@/shared/api/axios';
 import type {
   AdminStatsResponse,
+  BetaCampaignSummary,
+  BetaCampaignUpdateRequest,
+  BetaInvitationCreateRequest,
+  BetaInvitationCreated,
+  BetaInvitationLinkRequest,
+  BetaInvitationListResponse,
   BroadcastCreateRequest,
   BroadcastListResponse,
   BroadcastPreviewResponse,
@@ -19,6 +25,26 @@ import type {
 } from './schema';
 
 export const adminApi = {
+  getBetaInvitations: () =>
+    api.get<BetaInvitationListResponse>('/admin/beta/invitations'),
+
+  getBetaCampaign: () => api.get<BetaCampaignSummary>('/admin/beta/campaign'),
+
+  updateBetaCampaign: (data: BetaCampaignUpdateRequest) =>
+    api.put<BetaCampaignSummary>('/admin/beta/campaign', data),
+
+  createBetaInvitation: (data: BetaInvitationCreateRequest) =>
+    api.post<BetaInvitationCreated>('/admin/beta/invitations', data),
+
+  revokeBetaInvitation: (id: number) =>
+    api.post<BetaInvitationCreated>(`/admin/beta/invitations/${id}/revoke`),
+
+  reissueBetaInvitation: (id: number, data: BetaInvitationLinkRequest) =>
+    api.post<BetaInvitationCreated>(`/admin/beta/invitations/${id}/reissue`, data),
+
+  revokeBetaAccess: (id: number) =>
+    api.post<BetaInvitationCreated>(`/admin/beta/invitations/${id}/revoke-access`),
+
   getStats: () => api.get<AdminStatsResponse>('/admin/stats'),
 
   getUsers: (skip = 0, limit = 50) =>

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Modal } from './MailingsSection';
+import { Modal, RecipientDeliveryNote, RecipientStatusBadge } from './MailingsSection';
 
 function ControlledForm() {
   const [value, setValue] = useState('');
@@ -47,5 +47,22 @@ describe('Modal focus', () => {
     await user.keyboard('{Escape}');
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('broadcast recipient delivery wording', () => {
+  it('does not claim inbox delivery when the mailer accepted a send', () => {
+    render(
+      <>
+        <RecipientStatusBadge status="sent" />
+        <RecipientDeliveryNote />
+      </>,
+    );
+
+    expect(screen.getByText('Отправлено')).toBeInTheDocument();
+    expect(
+      screen.getByText('Статус «Отправлено» не подтверждает, что письмо попало в почтовый ящик.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Доставлено')).not.toBeInTheDocument();
   });
 });

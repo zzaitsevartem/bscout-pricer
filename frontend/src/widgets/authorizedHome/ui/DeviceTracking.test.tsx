@@ -42,7 +42,7 @@ const { mutate, reset } = vi.hoisted(() => ({
   }),
 }));
 vi.mock('@/models/tracking', () => ({
-  useTrackingUsage: () => ({ data: { plan: plan.current } }),
+  useTrackingUsage: () => ({ data: { plan: 'trial' } }),
   useTrackedDevices: () => ({ data: trackedDevices.current }),
   useDeviceTrackingMutation: () => ({
     mutate,
@@ -237,7 +237,10 @@ describe('device tracking', () => {
 });
 
 vi.mock('effector-react', () => ({ useUnit: () => true }));
-vi.mock('@/models/user', () => ({ useMe: () => ({}) }));
+vi.mock('@/models/user', () => ({
+  useMe: () => ({}),
+  useUserAccess: () => ({ data: { effective_plan: plan.current } }),
+}));
 vi.mock('@/models/notification', () => ({ useUnreadNotificationCount: () => ({}) }));
 vi.mock('./AuthorizedHero', () => ({ AuthorizedHero: () => null }));
 vi.mock('./TariffStrip', () => ({ TariffStrip: () => null }));
@@ -253,7 +256,7 @@ describe('authorized home device tracking visibility', () => {
       screen.queryByRole('region', { name: 'Отслеживание устройств' }),
     ).not.toBeInTheDocument();
   });
-  it('shows the block for advanced', () => {
+  it('uses the effective access plan for Advanced-only UI', () => {
     plan.current = 'advanced';
     render(<AuthorizedHome />);
     expect(screen.getByRole('region', { name: 'Отслеживание устройств' })).toBeInTheDocument();

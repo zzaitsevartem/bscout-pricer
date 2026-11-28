@@ -31,6 +31,7 @@ SENSITIVE_KEYS = frozenset(
         "subject",
         "to",
         "invite_token",
+        "invitation_token",
         "password",
         "new_password",
         "current_password",

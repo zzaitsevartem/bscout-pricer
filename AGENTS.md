@@ -84,3 +84,6 @@ files; never read or edit real `.env` files. Use `.env.example` templates.
   reader for substantial exploration, separate coder for useful independent work,
   and prompt master/reviewer only when needed. Avoid a mandatory agent chain and
   load only task-relevant skills. Preserve user-selected models and efforts.
+- For substantial implementation or completion verification, use the installed
+  Unlazy skill at `~/.codex/skills/unlazy/SKILL.md`; keep its working ledgers in
+  gitignored `.unlazy/<scope>/` and follow its CHECK approval rules.
