@@ -1,5 +1,6 @@
 export {
   planEnumSchema,
+  userAccessResponseSchema,
   userResponseSchema,
   userUpdateRequestSchema,
   subscriptionResponseSchema,
@@ -12,6 +13,7 @@ export {
 } from './schema';
 export type {
   Plan,
+  UserAccessResponse,
   UserResponse,
   UserUpdateRequest,
   SubscriptionResponse,
@@ -25,6 +27,7 @@ export type {
 export { userApi } from './service';
 export {
   useMe,
+  useUserAccess,
   useUpdateMe,
   useSubscription,
   useCreateSubscription,

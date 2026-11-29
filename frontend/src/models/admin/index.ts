@@ -1,5 +1,13 @@
 export {
   userBriefResponseSchema,
+  betaInvitationStatusSchema,
+  betaInvitationSchema,
+  betaCampaignSummarySchema,
+  betaInvitationListResponseSchema,
+  betaInvitationCreateRequestSchema,
+  betaInvitationLinkRequestSchema,
+  betaInvitationCreatedSchema,
+  betaCampaignUpdateRequestSchema,
   adminStatsResponseSchema,
   offerImportItemSchema,
   offerImportRowErrorSchema,
@@ -28,6 +36,14 @@ export {
 } from './schema';
 export type {
   UserBriefResponse,
+  BetaInvitationStatus,
+  BetaInvitation,
+  BetaCampaignSummary,
+  BetaInvitationListResponse,
+  BetaInvitationCreateRequest,
+  BetaInvitationLinkRequest,
+  BetaInvitationCreated,
+  BetaCampaignUpdateRequest,
   AdminStatsResponse,
   OfferImportItem,
   OfferImportRowError,
@@ -57,6 +73,12 @@ export type {
 export { adminApi } from './service';
 export {
   useAdminStats,
+  useBetaInvitations,
+  useUpdateBetaCampaign,
+  useCreateBetaInvitation,
+  useRevokeBetaInvitation,
+  useReissueBetaInvitation,
+  useRevokeBetaAccess,
   useAdminUsers,
   useAdminUser,
   useToggleUserActive,

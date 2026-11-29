@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 
 from src.logging_config import (
     JsonFormatter,
@@ -86,3 +87,33 @@ def test_secret_filter_rewrites_the_record_message():
 
     assert SecretFilter().filter(record) is True
     assert "LeakedValue" not in record.getMessage()
+
+
+def test_vk_query_credentials_are_redacted_in_application_messages():
+    synthetic = "test-only-marker"
+    cleaned = scrub(f"https://oauth.example.invalid/token?client_secret={synthetic}")
+    assert synthetic not in cleaned
+    assert "client_secret=[скрыто]" in cleaned
+
+
+def test_library_http_logs_are_dropped_before_formatting():
+    for name in ("httpx", "httpcore.connection"):
+        record = _record("third-party request with synthetic credential")
+        record.name = name
+        assert SecretFilter().filter(record) is False
+
+
+def test_formatting_exception_keeps_type_and_request_id_without_raw_exception_text():
+    token = request_id_var.set("request-42")
+    try:
+        record = _record("mail delivery failed")
+        try:
+            raise RuntimeError("synthetic email and subject markers")
+        except RuntimeError:
+            record.exc_info = sys.exc_info()
+        line = JsonFormatter().format(record)
+    finally:
+        request_id_var.reset(token)
+    assert "synthetic email and subject markers" not in line
+    assert json.loads(line)["exception"] == "RuntimeError"
+    assert json.loads(line)["request_id"] == "request-42"

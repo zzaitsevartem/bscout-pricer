@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.config import settings
 from src.database import get_db
 from src.middleware.client_ip import client_ip
 from src.modules.auth.model.user import User
@@ -29,6 +30,7 @@ from src.modules.auth.service.token_service import (
     revoke_session,
     rotate_refresh_token,
 )
+from src.modules.beta_campaign.service.beta_campaign_service import validate_invitation
 from src.modules.shared import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -50,6 +52,23 @@ async def register(body: RegisterRequest, request: Request, db: AsyncSession = D
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=REGISTRATION_REJECTED_DETAIL
+        )
+
+    if settings.beta_mode and body.invitation_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "invitation_required",
+                "message": "Для регистрации нужен код приглашения.",
+            },
+        )
+    if (
+        body.invitation_token is not None
+        and await validate_invitation(db, body.invitation_token, body.email) is None
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "invalid_invitation", "message": "Приглашение недействительно."},
         )
 
     try:

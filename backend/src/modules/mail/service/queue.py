@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 
 from src.celery_app import celery_app
 from src.config import settings
+from src.logging_config import request_id_var
 
 logger = logging.getLogger("bscout.mail")
 
@@ -29,7 +30,11 @@ async def _enqueue(to: str, subject: str, text: str, html: str | None) -> bool:
         return False
     try:
         await asyncio.to_thread(
-            celery_app.send_task, MAIL_QUEUE_JOB, args=[to, subject, text, html]
+            celery_app.send_task,
+            MAIL_QUEUE_JOB,
+            args=[to, subject, text, html],
+            argsrepr="[redacted]",
+            headers={"request_id": request_id_var.get()},
         )
     except Exception:
         logger.exception("mail queue unavailable, delivering in background instead")

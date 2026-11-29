@@ -3,6 +3,7 @@
 import { PageTransition } from '@/shared/ui/PageTransition';
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { Header } from '@/widgets/Header/ui/Header';
 import {
@@ -11,9 +12,11 @@ import {
   useFreezeEmailChange,
 } from '@/models/user';
 import { authApi } from '@/models/auth';
+import { readPendingInvitation } from '@/models/betaInvitation';
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const token = searchParams.get('token') ?? '';
   const purpose = searchParams.get('purpose') ?? 'email_verify';
   const confirmOld = useConfirmEmailChangeOld();
@@ -21,10 +24,15 @@ function VerifyEmailContent() {
   const freeze = useFreezeEmailChange();
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [hasPendingInvitation, setHasPendingInvitation] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [result, setResult] = useState<null | 'old_confirmed' | 'new_confirmed' | 'frozen'>(
     null,
   );
+
+  useEffect(() => {
+    setHasPendingInvitation(Boolean(readPendingInvitation()));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +56,7 @@ function VerifyEmailContent() {
           if (!cancelled) setResult('frozen');
         } else {
           await authApi.confirmEmail(token);
+          queryClient.invalidateQueries({ queryKey: ['user', 'me'] });
           if (!cancelled) setResult(null);
         }
         if (!cancelled) {
@@ -108,6 +117,10 @@ function VerifyEmailContent() {
             {result === 'frozen' ? (
               <Link href="/" className="btn-primary btn-sm inline-flex">
                 На главную
+              </Link>
+            ) : purpose === 'email_verify' && hasPendingInvitation ? (
+              <Link href="/invite" className="btn-primary btn-sm inline-flex">
+                Продолжить с приглашением
               </Link>
             ) : (
               <Link href="/account/settings" className="btn-primary btn-sm inline-flex">

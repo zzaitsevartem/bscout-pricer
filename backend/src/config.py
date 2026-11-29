@@ -41,6 +41,7 @@ class Settings(BaseSettings):
 
     yookassa_shop_id: str | None = None
     yookassa_secret_key: str | None = None
+    beta_mode: bool = False
 
     frontend_base_url: str = "http://localhost:3000"
     support_email: str = "support@bscout.ru"

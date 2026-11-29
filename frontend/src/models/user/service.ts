@@ -2,6 +2,7 @@ import { api } from '@/shared/api/axios';
 import type {
   UserUpdateRequest,
   UserResponse,
+  UserAccessResponse,
   SubscriptionResponse,
   SubscriptionCreateRequest,
   EmailChangeRequest,
@@ -14,6 +15,9 @@ import type {
 export const userApi = {
   getMe: () =>
     api.get<UserResponse>('/users/me'),
+
+  getAccess: () =>
+    api.get<UserAccessResponse>('/users/me/access'),
 
   updateMe: (data: UserUpdateRequest) =>
     api.patch<UserResponse>('/users/me', data),

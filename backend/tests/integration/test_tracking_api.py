@@ -1,9 +1,12 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from src.database import get_db
 from src.main import app
 from src.modules.auth.model.user import PlanEnum, Subscription, User
 from src.modules.auth.service.auth import create_access_token, hash_password
@@ -298,6 +301,41 @@ async def test_trial_and_basic_block_fourth_tracked_product(client, db_session, 
     assert detail["limit"] == 3
     assert detail["used"] == 3
     assert detail["plan"] == plan.value
+
+
+async def test_concurrent_create_and_reactivation_respect_15_product_quota(
+    client, db_engine, db_session, monkeypatch
+):
+    user, token = await _make_user(
+        db_session,
+        "track-concurrent-quota@example.com",
+        plan=PlanEnum.advanced,
+        ends_in_days=30,
+    )
+    refs = await _make_dictionaries(db_session)
+    products = await _make_products(db_session, refs, 16, "quota-parallel")
+    await _seed_tracked(db_session, user.id, products[:14])
+    await _seed_tracked(db_session, user.id, products[14:15], is_active=False)
+    dormant = await db_session.scalar(
+        select(TrackedProduct.id).where(TrackedProduct.product_id == products[14].id)
+    )
+    await db_session.commit()
+    factory = async_sessionmaker(db_engine, expire_on_commit=False)
+
+    async def separate_transaction():
+        async with factory.begin() as session:
+            yield session
+
+    headers = _auth(token)
+    with monkeypatch.context() as patches:
+        patches.setitem(app.dependency_overrides, get_db, separate_transaction)
+        created, reactivated = await asyncio.gather(
+            client.post("/api/tracking", json={"product_id": products[15].id}, headers=headers),
+            client.patch(f"/api/tracking/{dormant}", json={"is_active": True}, headers=headers),
+        )
+    assert (created.status_code, reactivated.status_code) in {(201, 402), (402, 200)}
+    usage = await client.get("/api/tracking/usage", headers=headers)
+    assert usage.json() == {"used": 15, "limit": 15, "remaining": 0, "plan": "advanced"}
 
 
 async def test_advanced_plan_shares_15_slots_between_parts_and_devices(client, db_session):
@@ -658,6 +696,8 @@ async def test_device_tracking_baseline_matching_and_entitlements(client, db_ses
         await client.delete(f"/api/tracking/devices/{device_id}", headers=_auth(other))
     ).status_code == 204
     assert len((await client.get("/api/tracking/devices", headers=headers)).json()) == 1
+    before = (await client.get("/api/tracking/devices", headers=headers)).json()[0]
+    assert before["products_count"] == 1
     assert await DeviceTrackingService.scan(db_session) == []
     later = await _make_product(db_session, refs, "later")
     later.cluster_id = None
@@ -668,6 +708,8 @@ async def test_device_tracking_baseline_matching_and_entitlements(client, db_ses
     created = await DeviceTrackingService.scan(db_session)
     assert len(created) == 1 and created[0].product_id == later.id
     assert "iPhone 13" in created[0].body
+    summary = (await client.get("/api/tracking/devices", headers=headers)).json()[0]
+    assert summary["products_count"] == 2
     assert await DeviceTrackingService.scan(db_session) == []
     subscription = (
         await db_session.execute(select(Subscription).where(Subscription.user_id == user.id))

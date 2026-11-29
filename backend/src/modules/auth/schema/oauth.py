@@ -11,7 +11,11 @@ class VKAuthorizeResponse(BaseModel):
 
 class VKCallbackRequest(BaseModel):
     code: str = Field(..., min_length=1, max_length=1024)
-    state: str = Field(..., min_length=1, max_length=256)
+    state: str = Field(..., min_length=1, max_length=256, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class VKLinkAuthorizeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
 
 
 class VKAuthResponse(BaseModel):

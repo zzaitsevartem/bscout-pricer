@@ -163,10 +163,12 @@ class HttpVKClient:
                 logger.warning("vk token exchange failed: %s", type(exc).__name__)
                 raise OAuthError(VK_EXCHANGE_FAILED_CODE, VK_EXCHANGE_FAILED_MESSAGE)
 
+            if not isinstance(payload, dict):
+                raise OAuthError(VK_EXCHANGE_FAILED_CODE, VK_EXCHANGE_FAILED_MESSAGE)
             access_token = payload.get("access_token")
             provider_user_id = payload.get("user_id")
             if not access_token or provider_user_id is None:
-                logger.warning("vk token exchange rejected: %s", payload.get("error"))
+                logger.warning("vk token exchange rejected")
                 raise OAuthError(VK_EXCHANGE_FAILED_CODE, VK_EXCHANGE_FAILED_MESSAGE)
 
             display_name = None
@@ -229,16 +231,20 @@ def build_vk_authorize_url(state: str) -> str:
     return f"{VK_AUTHORIZE_ENDPOINT}?{urlencode(params)}"
 
 
-async def create_vk_state(purpose: str = "login", user_id: int | None = None) -> str:
+def vk_state_key(state: str, binding: str) -> str:
+    return f"{VK_STATE_PREFIX}{hashlib.sha256(binding.encode()).hexdigest()}:{state}"
+
+
+async def create_vk_state(binding: str, purpose: str = "login", user_id: int | None = None) -> str:
     if purpose not in ("login", "link"):
         raise OAuthError(INVALID_STATE_CODE, INVALID_STATE_MESSAGE, status.HTTP_400_BAD_REQUEST)
     state = secrets.token_urlsafe(32)
     payload = json.dumps({"purpose": purpose, "user_id": user_id})
     try:
         redis = get_redis()
-        await redis.set(f"{VK_STATE_PREFIX}{state}", payload, ex=VK_STATE_TTL_SECONDS)
-    except REDIS_ERRORS as exc:
-        logger.warning("vk state could not be stored, redis unavailable: %s", exc)
+        await redis.set(vk_state_key(state, binding), payload, ex=VK_STATE_TTL_SECONDS)
+    except REDIS_ERRORS:
+        logger.warning("vk state could not be stored, redis unavailable")
         raise OAuthError(
             VK_STATE_UNAVAILABLE_CODE,
             VK_STATE_UNAVAILABLE_MESSAGE,
@@ -247,15 +253,14 @@ async def create_vk_state(purpose: str = "login", user_id: int | None = None) ->
     return state
 
 
-async def consume_vk_state(state: str) -> dict | None:
-    if not state:
+async def consume_vk_state(state: str, binding: str | None) -> dict | None:
+    if not state or not binding or len(binding) != 43 or not binding.isascii():
         return None
-    key = f"{VK_STATE_PREFIX}{state}"
     try:
         redis = get_redis()
-        raw = await redis.getdel(key)
-    except REDIS_ERRORS as exc:
-        logger.warning("vk state could not be verified, redis unavailable: %s", exc)
+        raw = await redis.getdel(vk_state_key(state, binding))
+    except REDIS_ERRORS:
+        logger.warning("vk state could not be verified, redis unavailable")
         return None
     if raw is None:
         return None
@@ -323,6 +328,13 @@ async def login_or_register_vk(db: AsyncSession, profile: VKProfile) -> tuple[Us
             identity.display_name = profile.display_name
             await db.flush()
         return user, False
+
+    if settings.beta_mode:
+        raise OAuthError(
+            "beta_registration_closed",
+            "Регистрация в закрытую бету пока недоступна. Войдите в существующий аккаунт.",
+            status.HTTP_403_FORBIDDEN,
+        )
 
     if not profile.email:
         raise OAuthError(

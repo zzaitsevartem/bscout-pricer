@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.celery_app import celery_app
 from src.config import settings
 from src.database import async_session_factory
+from src.logging_config import request_id_var
 from src.modules.auth.model.refresh_token import RefreshToken
 from src.modules.auth.model.user import Subscription
 from src.modules.auth.service.password_service import deliver_mail
@@ -158,7 +159,12 @@ async def _send_password_mail(to: str, subject: str, text: str, html: str | None
 
 @celery_app.task(name="send_password_mail")
 def send_password_mail(to: str, subject: str, text: str, html: str | None = None) -> None:
-    _run_async(_send_password_mail(to, subject, text, html))
+    request_id = (send_password_mail.request.headers or {}).get("request_id")
+    token = request_id_var.set(request_id)
+    try:
+        _run_async(_send_password_mail(to, subject, text, html))
+    finally:
+        request_id_var.reset(token)
 
 
 async def _send_broadcast(broadcast_id: int) -> dict:

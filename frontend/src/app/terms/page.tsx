@@ -3,10 +3,13 @@ import { PageTransition } from '@/shared/ui/PageTransition';
 import type { Metadata } from 'next';
 import { Header } from '@/widgets/Header/ui/Header';
 import { Footer } from '@/widgets/Footer/ui/Footer';
+import { BETA_MODE } from '@/shared/config/beta';
 
 export const metadata: Metadata = {
   title: 'Условия использования',
-  description: 'Условия использования сервиса BScout: тарифы, оплата, отмена подписки.',
+  description: BETA_MODE
+    ? 'Условия использования сервиса BScout в закрытой бете.'
+    : 'Условия использования сервиса BScout: тарифы, оплата, отмена подписки.',
 };
 
 const OPERATOR_TODO = '[УКАЗАТЬ: наименование исполнителя, ИНН, адрес, контактный email]';
@@ -29,7 +32,7 @@ const sections: { heading: string; body: string[] }[] = [
   {
     heading: '3. Отмена и возврат',
     body: [
-      'Отменить подписку можно в любой момент в личном кабинете: автопродление отключится, а доступ сохранится до конца уже оплаченного периода.',
+      'Подписка действует до окончания оплаченного периода. Для продолжения доступа продлите её вручную в личном кабинете.',
     ],
   },
   {
@@ -51,6 +54,14 @@ const sections: { heading: string; body: string[] }[] = [
 ];
 
 export default function TermsPage() {
+  const visibleSections = BETA_MODE ? [
+    sections[0],
+    {
+      heading: '2. Доступ к закрытой бете',
+      body: ['В режиме закрытой беты покупка и продление подписки недоступны.'],
+    },
+    ...sections.slice(3),
+  ] : sections;
   return (
     <>
       <Header />
@@ -69,7 +80,7 @@ export default function TermsPage() {
         <h1 className="text-[40px] font-semibold text-slate mb-8">Условия использования</h1>
 
         <div className="max-w-[800px]">
-          {sections.map((section) => (
+          {visibleSections.map((section) => (
             <section key={section.heading} className="mb-8">
               <h2 className="text-[24px] font-semibold text-slate mb-3">{section.heading}</h2>
               {section.body.map((paragraph, index) => (

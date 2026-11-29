@@ -4,8 +4,10 @@ import { PageTransition } from '@/shared/ui/PageTransition';
 import React, { Suspense, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
 import { Header } from '@/widgets/Header/ui/Header';
 import { useVkCallback } from '@/models/auth';
+import { authApi, VK_LINK_STATE_KEY } from '@/models/auth/service';
 
 function extractError(error: unknown): string {
   if (error && typeof error === 'object' && 'response' in error) {
@@ -27,6 +29,7 @@ function VkCallbackContent() {
   const code = searchParams.get('code') ?? '';
   const state = searchParams.get('state') ?? '';
   const callback = useVkCallback();
+  const link = useMutation({ mutationFn: authApi.vkLink });
   const started = useRef(false);
 
   useEffect(() => {
@@ -34,7 +37,12 @@ function VkCallbackContent() {
       return;
     }
     started.current = true;
-    callback.mutate({ code, state }, { onSuccess: () => router.push('/account') });
+    if (sessionStorage.getItem(VK_LINK_STATE_KEY) === state) {
+      sessionStorage.removeItem(VK_LINK_STATE_KEY);
+      link.mutate({ code, state }, { onSuccess: () => router.replace('/account/settings') });
+      return;
+    }
+    callback.mutate({ code, state }, { onSuccess: () => router.replace('/account') });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, state]);
 
@@ -51,9 +59,18 @@ function VkCallbackContent() {
               Вернуться ко входу
             </Link>
           </>
-        ) : callback.isSuccess ? (
+        ) : link.isError ? (
           <>
-            <h1 className="text-[28px] font-bold text-slate mb-3">Вход выполнен</h1>
+            <h1 className="text-[28px] font-bold text-slate mb-3">Не удалось привязать ВКонтакте</h1>
+            <Link href="/account/settings" className="btn-primary btn-sm inline-flex">
+              Вернуться к настройкам
+            </Link>
+          </>
+        ) : callback.isSuccess || link.isSuccess ? (
+          <>
+            <h1 className="text-[28px] font-bold text-slate mb-3">
+              {link.isSuccess ? 'ВКонтакте привязан' : 'Вход выполнен'}
+            </h1>
             <p className="text-body mb-6">Перенаправляем в личный кабинет…</p>
           </>
         ) : callback.isError ? (

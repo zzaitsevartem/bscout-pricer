@@ -13,6 +13,8 @@ from src.middleware.validation import validation_error_response
 from src.modules.admin.controller import admin_router
 from src.modules.auth.controller import auth_router
 from src.modules.auth.service.security import validate_security_settings
+from src.modules.beta_campaign.controller import admin_router as beta_admin_router
+from src.modules.beta_campaign.controller import router as beta_invitation_router
 from src.modules.broadcast.controller import broadcast_router
 from src.modules.cache.service.redis_cache import close_redis
 from src.modules.catalog.controller.devices import router as devices_router
@@ -26,6 +28,8 @@ from src.modules.payment.controller import payment_router
 from src.modules.products.controller import products_router
 from src.modules.search.controller import search_router
 from src.modules.stores.controller import stores_router
+from src.modules.support.controller import admin_support_router, support_router
+from src.modules.support.controller.support import admin_feedback_router, private_feedback_router
 from src.modules.tracking.controller import notifications_router, tracking_router
 from src.modules.users.controller import users_router
 
@@ -65,7 +69,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Accept", "Authorization", "Content-Type"],
 )
 
@@ -79,9 +83,15 @@ app.include_router(devices_router)
 app.include_router(search_router)
 app.include_router(payment_router)
 app.include_router(admin_router)
+app.include_router(beta_admin_router)
+app.include_router(beta_invitation_router)
 app.include_router(broadcast_router)
 app.include_router(parser_router)
 app.include_router(tracking_router)
 app.include_router(notifications_router)
 app.include_router(export_router)
 app.include_router(feedback_router)
+app.include_router(support_router)
+app.include_router(admin_support_router)
+app.include_router(private_feedback_router)
+app.include_router(admin_feedback_router)

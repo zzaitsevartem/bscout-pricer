@@ -11,6 +11,7 @@ export const registerRequestSchema = z.object({
   full_name: z.string().min(1).max(255),
   phone: z.string().max(20).optional(),
   company: z.string().max(255).optional(),
+  invitation_token: z.string().min(1).optional(),
 });
 
 export const loginRequestSchema = z.object({

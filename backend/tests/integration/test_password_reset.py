@@ -142,7 +142,8 @@ async def test_reset_request_works_with_the_real_console_mailer(
     assert resp.status_code == 202, resp.text
 
     logged = "\n".join(record.getMessage() for record in caplog.records)
-    assert EMAIL in logged
+    assert "mail skipped backend=console" in logged
+    assert EMAIL not in logged
 
     db_session.expire_all()
     rows = (

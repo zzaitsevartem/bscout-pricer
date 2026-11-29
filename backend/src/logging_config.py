@@ -11,7 +11,9 @@ SECRET_PATTERNS = (
     re.compile(
         r"(?i)\b(password|passwd|secret|api[_-]?key|token|hash)\b(\s*[:=]\s*)(\"?)([^\s\"',}&]+)"
     ),
-    re.compile(r"(?i)([?&](?:token|nonce|code|state)=)[^&\s]+"),
+    re.compile(
+        r"(?i)([?&](?:[\w-]*token|[\w-]*secret|[\w-]*password|nonce|code|state|invite)=)[^&\s]+"
+    ),
     re.compile(r"\beyJ[A-Za-z0-9._\-]{10,}"),
 )
 
@@ -21,6 +23,15 @@ SENSITIVE_KEYS = frozenset(
     {
         "authorization",
         "cookie",
+        "client_secret",
+        "code",
+        "email",
+        "nonce",
+        "state",
+        "subject",
+        "to",
+        "invite_token",
+        "invitation_token",
         "password",
         "new_password",
         "current_password",
@@ -45,7 +56,7 @@ def scrub(value: str) -> str:
             cleaned = pattern.sub(
                 lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{REDACTED}", cleaned
             )
-        elif pattern.groups >= 2:
+        elif pattern.groups:
             cleaned = pattern.sub(lambda m: f"{m.group(1)}{REDACTED}", cleaned)
         else:
             cleaned = pattern.sub(REDACTED, cleaned)
@@ -68,10 +79,12 @@ def scrub_mapping(payload: dict) -> dict:
 
 class SecretFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
+        if record.name.partition(".")[0] in {"httpx", "httpcore"}:
+            return False
         try:
             message = record.getMessage()
         except Exception:
-            return True
+            message = "log message could not be formatted"
         record.msg = scrub(message)
         record.args = ()
         return True
@@ -92,7 +105,9 @@ class JsonFormatter(logging.Formatter):
         if isinstance(extra, dict):
             payload.update(scrub_mapping(extra))
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            exception_type = record.exc_info[0]
+            if exception_type is not None:
+                payload["exception"] = exception_type.__name__
         return json.dumps(payload, ensure_ascii=False)
 
 
@@ -101,9 +116,13 @@ def configure_logging(level: str = "INFO") -> None:
     handler.setFormatter(JsonFormatter())
     handler.addFilter(SecretFilter())
 
-    root = logging.getLogger()
-    root.handlers = [handler]
-    root.setLevel(level.upper())
+    for logger in (logging.getLogger(), logging.getLogger("uvicorn")):
+        logger.handlers = [handler]
+        logger.setLevel(level.upper())
+    logging.getLogger("uvicorn").propagate = False
+
+    for sensitive in ("httpx", "httpcore", "uvicorn.access"):
+        logging.getLogger(sensitive).disabled = True
 
     for noisy in ("sqlalchemy.engine", "sqlalchemy.pool", "asyncio"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

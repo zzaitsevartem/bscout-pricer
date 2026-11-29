@@ -4,6 +4,9 @@ import type {
   BroadcastCreateRequest,
   BroadcastListResponse,
   BroadcastRecipientListResponse,
+  BetaCampaignUpdateRequest,
+  BetaInvitationCreateRequest,
+  BetaInvitationLinkRequest,
   MatchCandidateListParams,
   OfferImportItem,
   OfferLinkRequest,
@@ -21,6 +24,61 @@ export function useAdminStats() {
   return useQuery({
     queryKey: ['admin', 'stats'],
     queryFn: () => adminApi.getStats().then((r) => r.data),
+  });
+}
+
+export function useBetaInvitations() {
+  return useQuery({
+    queryKey: ['admin', 'beta-invitations'],
+    queryFn: () => adminApi.getBetaInvitations().then((response) => response.data),
+  });
+}
+
+function useInvalidateBetaInvitations() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ['admin', 'beta-invitations'] });
+}
+
+export function useUpdateBetaCampaign() {
+  const invalidate = useInvalidateBetaInvitations();
+  return useMutation({
+    mutationFn: (data: BetaCampaignUpdateRequest) =>
+      adminApi.updateBetaCampaign(data).then((response) => response.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateBetaInvitation() {
+  const invalidate = useInvalidateBetaInvitations();
+  return useMutation({
+    mutationFn: (data: BetaInvitationCreateRequest) =>
+      adminApi.createBetaInvitation(data).then((response) => response.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevokeBetaInvitation() {
+  const invalidate = useInvalidateBetaInvitations();
+  return useMutation({
+    mutationFn: (id: number) => adminApi.revokeBetaInvitation(id).then((response) => response.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReissueBetaInvitation() {
+  const invalidate = useInvalidateBetaInvitations();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: BetaInvitationLinkRequest }) =>
+      adminApi.reissueBetaInvitation(id, data).then((response) => response.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevokeBetaAccess() {
+  const invalidate = useInvalidateBetaInvitations();
+  return useMutation({
+    mutationFn: (id: number) => adminApi.revokeBetaAccess(id).then((response) => response.data),
+    onSuccess: invalidate,
   });
 }
 

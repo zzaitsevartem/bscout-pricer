@@ -26,7 +26,7 @@ describe('robots', () => {
     expect(rule.userAgent).toBe('*');
     expect(rule.allow).toBe('/');
     expect(rule.disallow).toEqual(
-      expect.arrayContaining(['/account', '/admin', '/api/', '/subscription']),
+      expect.arrayContaining(['/account', '/admin', '/api/', '/invite', '/subscription']),
     );
   });
 

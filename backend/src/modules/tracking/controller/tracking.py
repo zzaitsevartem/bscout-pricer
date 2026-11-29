@@ -7,7 +7,7 @@ from src.middleware.subscription_guard import (
     require_active_subscription,
     require_feature,
 )
-from src.modules.auth.model.user import PlanEnum, Subscription, User
+from src.modules.auth.model.user import PlanEnum, User
 from src.modules.payment.service.plans import get_plan
 from src.modules.shared import get_current_user
 from src.modules.tracking.schema.tracking import (
@@ -72,12 +72,12 @@ async def track_device(
     device_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    subscription: Subscription = Depends(require_feature("device_tracking")),
+    plan: PlanEnum = Depends(require_feature("device_tracking")),
 ):
     await TrackingService.lock_quota(db, current_user.id)
     if await DeviceTrackingService.is_tracked(db, current_user.id, device_id):
         return {"device_id": device_id}
-    await _require_tracking_slot(db, current_user.id, subscription.plan)
+    await _require_tracking_slot(db, current_user.id, plan)
     result = await DeviceTrackingService.add(db, current_user.id, device_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Device not found")
@@ -144,7 +144,7 @@ async def create_tracked_product(
     response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    subscription: Subscription = Depends(require_active_subscription),
+    plan: PlanEnum = Depends(require_active_subscription),
 ):
     snapshot = await TrackingService.product_snapshot(db, payload.product_id)
     if snapshot is None:
@@ -159,7 +159,7 @@ async def create_tracked_product(
         response.status_code = status.HTTP_200_OK
         return await TrackingService.build_response(db, existing, snapshot)
 
-    await _require_tracking_slot(db, current_user.id, subscription.plan)
+    await _require_tracking_slot(db, current_user.id, plan)
 
     if existing is not None:
         tracked = await TrackingService.reactivate(
@@ -184,7 +184,7 @@ async def update_tracked_product(
     payload: TrackedProductUpdateRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    subscription: Subscription = Depends(require_active_subscription),
+    plan: PlanEnum = Depends(require_active_subscription),
 ):
     await TrackingService.lock_quota(db, current_user.id)
     tracked = await TrackingService.get_by_id(db, current_user.id, tracked_id)
@@ -193,7 +193,7 @@ async def update_tracked_product(
 
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("is_active") is True and not tracked.is_active:
-        await _require_tracking_slot(db, current_user.id, subscription.plan)
+        await _require_tracking_slot(db, current_user.id, plan)
 
     tracked = await TrackingService.apply_update(db, tracked, changes)
     return await TrackingService.build_response(db, tracked)
@@ -205,6 +205,7 @@ async def delete_tracked_product(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await TrackingService.lock_quota(db, current_user.id)
     tracked = await TrackingService.get_by_id(db, current_user.id, tracked_id)
     if tracked is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=TRACKED_NOT_FOUND)

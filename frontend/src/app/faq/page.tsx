@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Header } from '@/widgets/Header/ui/Header';
 import { Footer } from '@/widgets/Footer/ui/Footer';
+import { BETA_MODE } from '@/shared/config/beta';
 
 const faqItems = [
   { q: 'Что такое BScout?', a: 'BScout — это веб-платформа для поиска и сравнения цен на запчасти для мобильных телефонов, ноутбуков и другой электроники среди локальных магазинов города Ставрополя. Сервис собирает информацию из четырёх магазинов: ТГСМ, Профи, Либерти и Дивизион.' },
@@ -39,6 +40,12 @@ function AccordionItem({ q, a, isOpen, onClick }: { q: string; a: string; isOpen
 
 export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const items = BETA_MODE ? [
+    faqItems[0],
+    { q: 'Как получить доступ?', a: 'BScout работает в режиме закрытой беты. Покупка и продление подписки недоступны.' },
+    faqItems[2],
+    faqItems[3],
+  ] : faqItems;
 
   return (
     <>
@@ -57,7 +64,7 @@ export default function FaqPage() {
         </div>
 
         <div className="max-w-[720px] mx-auto border border-border-subtle rounded-[24px] overflow-hidden">
-          {faqItems.map((item, i) => (
+          {items.map((item, i) => (
             <AccordionItem
               key={i}
               q={item.q}

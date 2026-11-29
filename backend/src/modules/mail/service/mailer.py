@@ -28,6 +28,9 @@ class MailNotConfiguredError(MailError):
 class Mailer(ABC):
     backend: str = CONSOLE_BACKEND
 
+    def validate_delivery(self) -> None:
+        pass
+
     @abstractmethod
     async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None: ...
 
@@ -35,8 +38,14 @@ class Mailer(ABC):
 class ConsoleMailer(Mailer):
     backend = CONSOLE_BACKEND
 
+    def validate_delivery(self) -> None:
+        raise MailNotConfiguredError(
+            "Рассылка не отправлена: MAIL_BACKEND=console отключает доставку. "
+            "Настройте SMTP и повторите попытку."
+        )
+
     async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
-        logger.info("mail sent backend=%s to=%s subject=%s", self.backend, to, subject)
+        logger.info("mail skipped backend=%s", self.backend)
         return None
 
 
@@ -75,6 +84,7 @@ class SmtpMailer(Mailer):
                 ("smtp_host", host),
                 ("smtp_user", user),
                 ("smtp_password", password),
+                ("smtp_from", sender),
             )
             if not value
         ]
@@ -93,6 +103,9 @@ class SmtpMailer(Mailer):
             "use_ssl": bool(use_ssl),
             "sender": sender,
         }
+
+    def validate_delivery(self) -> None:
+        self._resolved()
 
     def _build(self, config: dict, to: str, subject: str, text: str, html: str | None):
         message = EmailMessage()
@@ -128,11 +141,8 @@ class SmtpMailer(Mailer):
         except MailError:
             raise
         except (smtplib.SMTPException, OSError) as exc:
-            raise MailError(
-                f"Не удалось отправить письмо на {to} через {config['host']}:{config['port']}: "
-                f"{exc.__class__.__name__}: {exc}"
-            ) from exc
-        logger.info("mail sent backend=%s to=%s subject=%s", self.backend, to, subject)
+            raise MailError(f"Не удалось отправить письмо: {type(exc).__name__}") from None
+        logger.info("mail sent backend=%s", self.backend)
         return None
 
 

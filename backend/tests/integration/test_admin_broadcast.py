@@ -13,6 +13,7 @@ from src.modules.broadcast.model.broadcast import (
     RecipientStatus,
 )
 from src.modules.broadcast.service.broadcast_service import BroadcastService
+from src.modules.mail import ConsoleMailer
 
 pytestmark = pytest.mark.integration
 
@@ -68,6 +69,13 @@ class FakeMailer:
 
     async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
         self.sent.append((to, subject, text))
+
+
+@pytest.fixture(autouse=True)
+def use_fake_delivery(monkeypatch):
+    monkeypatch.setattr(
+        "src.modules.broadcast.service.broadcast_service.get_mailer", FakeMailer
+    )
 
 
 async def _broadcast_by_id(db, broadcast_id: int) -> Broadcast | None:
@@ -278,6 +286,42 @@ async def test_launch_rolls_back_when_queue_unavailable(db_session, client, monk
     assert rows == []
 
 
+async def test_console_backend_rejects_test_send_and_launch(db_session, client, monkeypatch):
+    headers = await _admin_headers(db_session)
+    monkeypatch.setattr(
+        "src.modules.broadcast.service.broadcast_service.get_mailer", ConsoleMailer
+    )
+    enqueued: list[int] = []
+
+    async def record_enqueue(broadcast_id: int) -> bool:
+        enqueued.append(broadcast_id)
+        return True
+
+    monkeypatch.setattr(BroadcastService, "_enqueue_broadcast", staticmethod(record_enqueue))
+    created = await client.post(
+        BROADCAST_URL, headers=headers, json=_payload(emails=["a@example.com"])
+    )
+    broadcast_id = created.json()["id"]
+
+    test_send = await client.post(
+        f"{BROADCAST_URL}/{broadcast_id}/send-test", headers=headers, json={}
+    )
+    launch = await client.post(f"{BROADCAST_URL}/{broadcast_id}/launch", headers=headers)
+
+    assert test_send.status_code == 502
+    assert "MAIL_BACKEND=console" in test_send.json()["detail"]
+    assert launch.status_code == 503
+    assert "MAIL_BACKEND=console" in launch.json()["detail"]
+    assert enqueued == []
+    assert (await _broadcast_by_id(db_session, broadcast_id)).status == BroadcastStatus.draft
+    rows = (
+        await db_session.execute(
+            select(BroadcastRecipient).where(BroadcastRecipient.broadcast_id == broadcast_id)
+        )
+    ).scalars().all()
+    assert rows == []
+
+
 async def test_cancel_cancels_active_broadcast(db_session, client):
     headers = await _admin_headers(db_session)
     broadcast = Broadcast(
@@ -471,6 +515,40 @@ async def test_run_job_tracks_failed_deliveries(db_session, monkeypatch):
     ).scalar_one()
     assert row.status == RecipientStatus.failed
     assert "smtp exploded" in row.error
+
+
+async def test_worker_marks_pending_recipients_failed_if_its_backend_is_console(
+    db_session, monkeypatch
+):
+    monkeypatch.setattr(
+        "src.modules.broadcast.service.broadcast_service.get_mailer", ConsoleMailer
+    )
+    broadcast = Broadcast(
+        name="Console worker",
+        audience="custom",
+        subject="s",
+        text="t",
+        status=BroadcastStatus.queued,
+        total_recipients=1,
+    )
+    db_session.add(broadcast)
+    await db_session.flush()
+    db_session.add(BroadcastRecipient(broadcast_id=broadcast.id, email="a@example.com"))
+    await db_session.commit()
+
+    result = await BroadcastService.run_broadcast_job(broadcast.id, db=db_session)
+
+    row = (
+        await db_session.execute(
+            select(BroadcastRecipient).where(BroadcastRecipient.broadcast_id == broadcast.id)
+        )
+    ).scalar_one()
+    assert result["status"] == "failed"
+    assert broadcast.status == BroadcastStatus.failed
+    assert broadcast.sent_count == 0
+    assert broadcast.failed_count == 1
+    assert row.status == RecipientStatus.failed
+    assert "MAIL_BACKEND=console" in row.error
 
 
 async def test_broadcast_list_is_paginated(db_session, client):

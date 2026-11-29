@@ -1,12 +1,13 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
-from src.middleware.subscription_guard import get_active_subscription
-from src.modules.auth.model.user import User
+from src.middleware.subscription_guard import get_active_subscription, get_current_plan
+from src.modules.auth.model.user import Subscription, User
 from src.modules.auth.schema.user import (
     SubscriptionCreateRequest,
     SubscriptionResponse,
@@ -15,6 +16,7 @@ from src.modules.auth.schema.user import (
 )
 from src.modules.auth.service.auth import get_user_by_username
 from src.modules.auth.service.email_verification_service import require_verified_email
+from src.modules.beta_campaign.service.beta_campaign_service import beta_entitlement
 from src.modules.payment.service.plans import get_plan
 from src.modules.shared import get_current_user
 
@@ -42,6 +44,29 @@ def enforce_username_change_cooldown(user: User) -> None:
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.get("/me/access")
+async def get_my_access(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    subscription = await get_active_subscription(db, current_user.id)
+    beta = await beta_entitlement(db, current_user.id)
+    effective_plan = await get_current_plan(db, current_user.id)
+    source = (
+        "subscription"
+        if subscription is not None
+        and (not beta["active"] or subscription.plan.value == "advanced")
+        else "beta"
+        if beta["active"]
+        else "free"
+    )
+    return {
+        "effective_plan": effective_plan.value if effective_plan else None,
+        "access_source": source,
+        "beta": beta,
+    }
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -90,7 +115,21 @@ async def get_my_subscription(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No active subscription found",
         )
-    return subscription
+    scheduled = await db.scalar(
+        select(Subscription)
+        .where(
+            Subscription.user_id == current_user.id,
+            Subscription.is_active.is_(True),
+            Subscription.start_date >= subscription.end_date,
+        )
+        .order_by(Subscription.start_date, Subscription.id)
+        .limit(1)
+    )
+    response = SubscriptionResponse.model_validate(subscription)
+    if scheduled:
+        response.next_plan = scheduled.plan
+        response.next_start_date = scheduled.start_date
+    return response
 
 
 @router.post(

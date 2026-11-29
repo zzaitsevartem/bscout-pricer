@@ -109,9 +109,8 @@ class ConsoleVerificationMailer:
         html: str | None = None,
     ) -> None:
         logger.info(
-            "verification email not delivered, mail backend is unusable: backend=%s to=%s",
+            "verification email not delivered, mail backend is unusable: backend=%s",
             settings.mail_backend,
-            to,
         )
 
 
@@ -134,8 +133,8 @@ class MailVerificationSender:
         try:
             mailer = self._mailer if self._mailer is not None else get_mailer()
             await mailer.send(to=to, subject=VERIFICATION_SUBJECT, text=text, html=html)
-        except MailNotConfiguredError as exc:
-            logger.error("verification email could not be sent: %s", exc)
+        except MailNotConfiguredError:
+            logger.error("verification email could not be sent: mail backend is not configured")
             await self._fallback.send_verification_email(to=to, link=link, expires_at=expires_at)
 
 
@@ -435,7 +434,7 @@ async def request_email_change(
             html=html,
         )
     except Exception:
-        logger.exception("failed to send email change mail to %s", user.email)
+        logger.exception("failed to send email change mail for user %s", user.id)
 
     user.pending_email = normalized
     user.email_change_old_confirmed_at = None
@@ -479,7 +478,7 @@ async def confirm_email_change_old(
                 html=html,
             )
         except Exception:
-            logger.exception("failed to send email change new mail to %s", user.pending_email)
+            logger.exception("failed to send email change new mail for user %s", user.id)
     await db.flush()
     return user
 

@@ -2,6 +2,18 @@ import { z } from 'zod';
 
 export const planEnumSchema = z.enum(['trial', 'basic', 'advanced']);
 
+export const userAccessResponseSchema = z.object({
+  effective_plan: planEnumSchema.nullable(),
+  access_source: z.enum(['subscription', 'beta', 'free']),
+  beta: z.object({
+    active: z.boolean(),
+    beta_ends_at: z.string().nullable(),
+    benefits_version: z.string().nullable(),
+    first_payment_discount_percent: z.number().nullable(),
+    gift_month_after_payments: z.number().nullable(),
+  }),
+});
+
 export const userResponseSchema = z.object({
   id: z.number(),
   email: z.string(),
@@ -61,6 +73,8 @@ export const subscriptionResponseSchema = z.object({
   end_date: z.string(),
   is_active: z.boolean(),
   auto_renew: z.boolean(),
+  next_plan: planEnumSchema.nullable().optional(),
+  next_start_date: z.string().nullable().optional(),
 });
 
 export const subscriptionCreateRequestSchema = z.object({
@@ -68,6 +82,7 @@ export const subscriptionCreateRequestSchema = z.object({
 });
 
 export type Plan = z.infer<typeof planEnumSchema>;
+export type UserAccessResponse = z.infer<typeof userAccessResponseSchema>;
 export type UserResponse = z.infer<typeof userResponseSchema>;
 export type UserUpdateRequest = z.infer<typeof userUpdateRequestSchema>;
 export type SubscriptionResponse = z.infer<typeof subscriptionResponseSchema>;

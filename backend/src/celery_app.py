@@ -1,7 +1,18 @@
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import setup_logging
 
 from src.config import settings
+from src.logging_config import configure_logging
+from src.modules.auth.service.security import validate_security_settings
+
+validate_security_settings(settings)
+
+
+@setup_logging.connect
+def configure_celery_logging(**kwargs):
+    configure_logging(settings.log_level)
+
 
 celery_app = Celery("bscout", broker=settings.redis_url, backend=settings.redis_url)
 
