@@ -27,7 +27,14 @@ export default function LoginPage() {
 
   const onSubmit = (data: LoginRequest) => {
     login.mutate(data, {
-      onSuccess: () => router.push(readPendingInvitation() ? '/invite' : '/account'),
+      onSuccess: () => {
+        const destination = readPendingInvitation()
+          ? '/invite'
+          : new URLSearchParams(window.location.search).get('from') === 'support'
+            ? '/'
+            : '/account';
+        router.push(destination);
+      },
     });
   };
 

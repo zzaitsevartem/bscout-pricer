@@ -22,6 +22,7 @@ vi.mock('@/models/auth', async (original) => ({
 beforeEach(() => {
   state.error = null;
   window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/login');
   vi.clearAllMocks();
 });
 
@@ -44,6 +45,7 @@ it('submits valid credentials after hydration', async () => {
 });
 
 it('returns to a pending invitation after login', async () => {
+  window.history.replaceState(null, '', '/login?from=support');
   window.sessionStorage.setItem('bscout-pending-invitation', 'secret');
   render(<LoginPage />);
   fireEvent.change(screen.getByLabelText('Логин или email'), { target: { value: 'tester' } });
@@ -52,6 +54,27 @@ it('returns to a pending invitation after login', async () => {
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   state.mutate.mock.calls[0][1].onSuccess();
   expect(state.push).toHaveBeenCalledWith('/invite');
+});
+
+it('keeps the account destination for an ordinary login', async () => {
+  render(<LoginPage />);
+  fireEvent.change(screen.getByLabelText('Логин или email'), { target: { value: 'tester' } });
+  fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'test-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  state.mutate.mock.calls[0][1].onSuccess();
+  expect(state.push).toHaveBeenCalledWith('/account');
+});
+
+it('returns to the home page when login was opened from support', async () => {
+  window.history.replaceState(null, '', '/login?from=support');
+  render(<LoginPage />);
+  fireEvent.change(screen.getByLabelText('Логин или email'), { target: { value: 'tester' } });
+  fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'test-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+  await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
+  state.mutate.mock.calls[0][1].onSuccess();
+  expect(state.push).toHaveBeenCalledWith('/');
 });
 
 it('announces a network failure separately from bad credentials', () => {

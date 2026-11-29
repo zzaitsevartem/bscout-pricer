@@ -25,7 +25,7 @@ function errorText(error: unknown) {
   return 'Не удалось отправить сообщение. Попробуйте ещё раз.';
 }
 
-export function SupportPanel() {
+export function SupportPanel({ betaActive }: { betaActive: boolean }) {
   const isAuth = useUnit($isAuth);
   const { data: me } = useMe({ enabled: isAuth });
   const [open, setOpen] = useState(false);
@@ -159,10 +159,10 @@ export function SupportPanel() {
           </header>
           <div className="flex gap-2 border-b border-border-light-subtle px-4 py-3">
             <button type="button" className={view === 'chat' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setView('chat')}>Чат</button>
-            <button type="button" className={view === 'feedback' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setView('feedback')}>Закрытый отзыв</button>
+            {betaActive && <button type="button" className={view === 'feedback' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setView('feedback')}>Закрытый отзыв</button>}
           </div>
 
-          {view === 'chat' ? (
+          {view !== 'feedback' || !betaActive ? (
             <>
               <div
                 ref={messageListRef}

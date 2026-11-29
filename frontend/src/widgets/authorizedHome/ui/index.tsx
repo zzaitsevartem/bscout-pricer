@@ -30,7 +30,7 @@ export const AuthorizedHome: React.FC = () => {
       {access?.effective_plan === 'advanced' && <DeviceTracking />}
       <QuickAccess used={usage?.used} />
       <NotificationsFeed />
-      {access?.beta.active && <SupportPanel />}
+      <SupportPanel betaActive={Boolean(access?.beta.active)} />
     </>
   );
 };

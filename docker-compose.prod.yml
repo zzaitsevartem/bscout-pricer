@@ -176,6 +176,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     image: bscout-backend:${IMAGE_TAG:-latest}
+    env_file: !reset []
     # container_name мешает масштабированию (docker compose up --scale backend=N).
     container_name: !reset null
     # Наружу backend не публикуется вовсе — только через nginx.
@@ -193,7 +194,7 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status==200 else 1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3).status==200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -221,6 +222,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     image: bscout-backend:${IMAGE_TAG:-latest}
+    env_file: !reset []
     command: ["celery", "-A", "src.worker", "worker", "--loglevel=info", "--concurrency=1"]
     environment: *backend-env
     depends_on:
@@ -254,6 +256,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     image: bscout-backend:${IMAGE_TAG:-latest}
+    env_file: !reset []
     command:
       [
         "celery",
@@ -297,6 +300,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     image: bscout-backend:${IMAGE_TAG:-latest}
+    env_file: !reset []
     command: ["celery", "-A", "src.worker", "worker", "--loglevel=info", "--concurrency=1", "-Q", "mail"]
     environment: *backend-env
     depends_on:
@@ -323,6 +327,9 @@ services:
           memory: 512m
         reservations:
           memory: 128m
+
+  # Flower is a development-only, unauthenticated dashboard exposed on the host.
+  flower: !reset null
 
   frontend:
     build:

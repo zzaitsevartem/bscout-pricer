@@ -145,12 +145,68 @@ async def test_private_support_and_feedback_acl(client, db_session):
     ).status_code == 403
 
 
-async def test_support_requires_active_beta_and_public_contact_form_stays_available(
+async def test_support_is_available_to_authenticated_users_and_feedback_stays_beta_only(
     client, db_session
 ):
     user = await _user(db_session, "non-beta@example.com")
-    response = await client.get("/api/support/conversations/me", headers=_auth(user))
-    assert response.status_code == 403
+    other = await _user(db_session, "other-non-beta@example.com")
+    admin = await _user(db_session, "support-admin@example.com", admin=True)
+    user_headers = _auth(user)
+    other_headers = _auth(other)
+
+    conversation = await client.get("/api/support/conversations/me", headers=user_headers)
+    assert conversation.status_code == 200
+    conversation_id = conversation.json()["id"]
+    assert conversation.json()["user_id"] == user.id
+
+    sent = await client.post(
+        "/api/support/conversations/me/messages",
+        json={"message": "Question from a non-beta account"},
+        headers=user_headers,
+    )
+    assert sent.status_code == 201
+    assert sent.json()["items"][0]["body"] == "Question from a non-beta account"
+
+    other_messages = await client.get(
+        "/api/support/conversations/me/messages", headers=other_headers
+    )
+    assert other_messages.status_code == 200
+    assert other_messages.json()["items"] == []
+
+    staff_inbox = await client.get(
+        "/api/admin/support/conversations", headers=_auth(admin)
+    )
+    assert staff_inbox.status_code == 200
+    assert any(item["id"] == conversation_id for item in staff_inbox.json()["items"])
+
+    reply = await client.post(
+        f"/api/admin/support/conversations/{conversation_id}/messages",
+        json={"message": "Reply to a non-beta account"},
+        headers=_auth(admin),
+    )
+    assert reply.status_code == 201
+    messages = await client.get(
+        "/api/support/conversations/me/messages", headers=user_headers
+    )
+    assert [item["body"] for item in messages.json()["items"]] == [
+        "Question from a non-beta account",
+        "Reply to a non-beta account",
+    ]
+
+    assert (await client.get("/api/support/conversations/me")).status_code == 403
+    assert (await client.get("/api/admin/support/conversations")).status_code == 403
+    assert (
+        await client.get(
+            f"/api/admin/support/conversations/{conversation_id}", headers=other_headers
+        )
+    ).status_code == 403
+    assert (
+        await client.post(
+            "/api/feedback/private",
+            json={"subject": "Private review", "message": "Beta-only feedback"},
+            headers=user_headers,
+        )
+    ).status_code == 403
 
     public_contact = await client.post(
         "/api/feedback",

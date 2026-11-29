@@ -74,7 +74,6 @@ def _feedback_response(feedback, user):
 async def get_my_conversation(
     db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    await require_active_beta(db, user.id)
     conversation = await get_or_create_conversation(db, user.id)
     return _conversation_response(conversation, user, await list_messages(db, conversation.id))
 
@@ -83,7 +82,6 @@ async def get_my_conversation(
 async def get_my_messages(
     db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    await require_active_beta(db, user.id)
     conversation = await get_or_create_conversation(db, user.id)
     return await _message_list_response(db, conversation)
 
@@ -96,7 +94,6 @@ async def post_my_message(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    await require_active_beta(db, user.id)
     conversation = await get_or_create_conversation(db, user.id)
     await send_message(db, conversation, user, body.message, "user")
     return await _message_list_response(db, conversation)

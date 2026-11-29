@@ -23,7 +23,7 @@ afterEach(() => {
 
 it('shows the staff reply as text and sends only the owner message', async () => {
   const user = userEvent.setup();
-  render(<SupportPanel />);
+  render(<SupportPanel betaActive />);
   await user.click(screen.getByRole('button', { name: 'Поддержка' }));
   expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
@@ -38,7 +38,7 @@ it('shows the staff reply as text and sends only the owner message', async () =>
 
 it('submits a private feedback form without exposing a feedback history', async () => {
   const user = userEvent.setup();
-  render(<SupportPanel />);
+  render(<SupportPanel betaActive />);
   await user.click(screen.getByRole('button', { name: 'Поддержка' }));
   await user.click(screen.getByRole('button', { name: 'Закрытый отзыв' }));
   await user.type(screen.getByLabelText('Тема'), 'Предложение');
@@ -53,7 +53,7 @@ it('submits a private feedback form without exposing a feedback history', async 
 
 it('returns focus to the launcher when Escape closes the chat', async () => {
   const user = userEvent.setup();
-  render(<SupportPanel />);
+  render(<SupportPanel betaActive />);
   const launcher = screen.getByRole('button', { name: 'Поддержка' });
 
   await user.click(launcher);
@@ -66,4 +66,14 @@ it('returns focus to the launcher when Escape closes the chat', async () => {
   expect(launcher).toHaveAttribute('aria-expanded', 'false');
   expect(panel).toHaveAttribute('aria-hidden', 'true');
   expect(panel).toHaveAttribute('inert');
+});
+
+it('keeps support chat available when closed beta feedback is disabled', async () => {
+  const user = userEvent.setup();
+  render(<SupportPanel betaActive={false} />);
+
+  expect(screen.getByRole('button', { name: 'Поддержка' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Закрытый отзыв' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Поддержка' }));
+  expect(screen.getByLabelText('Сообщение команде поддержки')).toBeInTheDocument();
 });
