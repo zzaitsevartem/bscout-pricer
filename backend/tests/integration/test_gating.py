@@ -201,14 +201,12 @@ async def test_require_feature_rejects_plan_without_feature(db_session):
 
 async def test_require_feature_allows_plan_with_feature(db_session):
     user, _ = await _make_user(db_session, "reqfeat-adv@example.com")
-    subscription = await _add_subscription(
-        db_session, user.id, plan=PlanEnum.advanced, ends_in_days=30
-    )
+    await _add_subscription(db_session, user.id, plan=PlanEnum.advanced, ends_in_days=30)
     dependency = require_feature("export_reports")
 
     result = await dependency(db=db_session, current_user=user)
 
-    assert result.id == subscription.id
+    assert result == PlanEnum.advanced
 
 
 async def test_require_feature_without_subscription_reports_subscription_required(db_session):
