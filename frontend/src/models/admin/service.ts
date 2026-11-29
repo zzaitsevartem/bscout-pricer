@@ -3,6 +3,7 @@ import type {
   AdminStatsResponse,
   BetaCampaignSummary,
   BetaCampaignUpdateRequest,
+  BetaCampaignIssuanceUpdateRequest,
   BetaInvitationCreateRequest,
   BetaInvitationCreated,
   BetaInvitationLinkRequest,
@@ -32,6 +33,9 @@ export const adminApi = {
 
   updateBetaCampaign: (data: BetaCampaignUpdateRequest) =>
     api.put<BetaCampaignSummary>('/admin/beta/campaign', data),
+
+  updateBetaIssuancePaused: (data: BetaCampaignIssuanceUpdateRequest) =>
+    api.patch<BetaCampaignSummary>('/admin/beta/campaign/issuance', data),
 
   createBetaInvitation: (data: BetaInvitationCreateRequest) =>
     api.post<BetaInvitationCreated>('/admin/beta/invitations', data),

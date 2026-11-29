@@ -13,6 +13,7 @@ class BetaCampaign(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=400)
     beta_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    issuance_paused: Mapped[bool] = mapped_column(nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

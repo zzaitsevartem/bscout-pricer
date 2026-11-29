@@ -12,6 +12,11 @@ class CampaignSummary(BaseModel):
     accepted_count: int
     remaining_count: int
     beta_ends_at: datetime | None
+    issuance_paused: bool
+
+
+class CampaignIssuanceUpdateRequest(BaseModel):
+    issuance_paused: bool
 
 
 class InvitationCreateRequest(BaseModel):

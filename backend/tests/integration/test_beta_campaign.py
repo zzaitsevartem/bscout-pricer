@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.modules.auth.model.user import PlanEnum, Subscription, User
 from src.modules.auth.service.auth import create_access_token
-from src.modules.beta_campaign.model import BetaCampaign, BetaInvitation, BetaSeat
+from src.modules.beta_campaign.model import (
+    BetaCampaign,
+    BetaCampaignEvent,
+    BetaInvitation,
+    BetaSeat,
+)
 from src.modules.beta_campaign.service.beta_campaign_service import (
     BetaCampaignError,
     accept_invitation,
@@ -199,6 +204,74 @@ async def test_api_campaign_admin_routes_and_private_preview(client, db_session)
     listing = await client.get("/api/admin/beta/invitations", headers=headers)
     assert listing.json()["invitations"][0]["email"] == "invitee@example.com"
     assert (await client.get("/api/admin/beta/campaign")).status_code == 403
+
+
+async def test_issuance_pause_preserves_existing_invites_and_beta_access(client, db_session):
+    admin = await _user(db_session, "admin@example.com", admin=True)
+    accepted_user = await _user(db_session, "accepted@example.com")
+    pending_user = await _user(db_session, "pending@example.com")
+    end = _future()
+    await set_campaign_end(db_session, end)
+    accepted_invite, accepted_token = await _issue(db_session, accepted_user.email, admin.id)
+    await accept_invitation(db_session, accepted_token, accepted_user)
+    pending_invite, pending_token = await _issue(db_session, pending_user.email, admin.id)
+
+    admin_headers = {"Authorization": f"Bearer {create_access_token(admin.id)}"}
+    pause = await client.patch(
+        "/api/admin/beta/campaign/issuance",
+        headers=admin_headers,
+        json={"issuance_paused": True},
+    )
+    assert pause.status_code == 200
+    assert pause.json()["issuance_paused"] is True
+    assert datetime.fromisoformat(pause.json()["beta_ends_at"].replace("Z", "+00:00")) == end
+
+    before_failed_issue = {
+        "seats": await db_session.scalar(select(func.count(BetaSeat.id))),
+        "events": await db_session.scalar(select(func.count(BetaCampaignEvent.id))),
+    }
+    rejected = await client.post(
+        "/api/admin/beta/invitations",
+        headers=admin_headers,
+        json={"email": "blocked@example.com", "link_expires_at": _future().isoformat()},
+    )
+    assert rejected.status_code == 409
+    assert rejected.json()["detail"]["code"] == "invitation_issuance_paused"
+    assert (
+        await db_session.scalar(select(func.count(BetaSeat.id))) == before_failed_issue["seats"]
+    )
+    assert (
+        await db_session.scalar(select(func.count(BetaCampaignEvent.id)))
+        == before_failed_issue["events"]
+    )
+    assert (await validate_invitation(db_session, pending_token)) is not None
+    assert (await beta_entitlement(db_session, accepted_user.id))["active"] is True
+
+    pending_headers = {"Authorization": f"Bearer {create_access_token(pending_user.id)}"}
+    accepted = await client.post(
+        "/api/beta/invitations/accept",
+        headers=pending_headers,
+        json={"invitation_token": pending_token},
+    )
+    assert accepted.status_code == 200
+    assert (await beta_entitlement(db_session, pending_user.id))["active"] is True
+    assert (await db_session.get(BetaSeat, accepted_invite["id"])).accepted_at is not None
+    assert (await db_session.get(BetaSeat, pending_invite["id"])).accepted_at is not None
+
+    resume = await client.patch(
+        "/api/admin/beta/campaign/issuance",
+        headers=admin_headers,
+        json={"issuance_paused": False},
+    )
+    assert resume.status_code == 200
+    assert resume.json()["issuance_paused"] is False
+    resumed = await client.post(
+        "/api/admin/beta/invitations",
+        headers=admin_headers,
+        json={"email": "resumed@example.com", "link_expires_at": _future().isoformat()},
+    )
+    assert resumed.status_code == 201
+    assert datetime.fromisoformat(resumed.json()["beta_ends_at"].replace("Z", "+00:00")) == end
 
 
 async def test_beta_registration_requires_and_validates_invitation(client, db_session, monkeypatch):

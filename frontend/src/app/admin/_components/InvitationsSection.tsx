@@ -8,6 +8,7 @@ import {
   useRevokeBetaAccess,
   useRevokeBetaInvitation,
   useUpdateBetaCampaign,
+  useUpdateBetaIssuancePaused,
   type BetaInvitation,
   type BetaInvitationCreated,
 } from '@/models/admin';
@@ -53,6 +54,7 @@ export function InvitationsSection() {
   const query = useBetaInvitations();
   const create = useCreateBetaInvitation();
   const updateCampaign = useUpdateBetaCampaign();
+  const updateIssuance = useUpdateBetaIssuancePaused();
   const revoke = useRevokeBetaInvitation();
   const reissue = useReissueBetaInvitation();
   const revokeAccess = useRevokeBetaAccess();
@@ -64,8 +66,8 @@ export function InvitationsSection() {
   const [createdLink, setCreatedLink] = useState<BetaInvitationCreated | null>(null);
   const [copied, setCopied] = useState(false);
   const data = query.data;
-  const mutationError = create.error || updateCampaign.error || revoke.error || reissue.error || revokeAccess.error;
-  const busy = create.isPending || updateCampaign.isPending || revoke.isPending || reissue.isPending || revokeAccess.isPending;
+  const mutationError = create.error || updateCampaign.error || updateIssuance.error || revoke.error || reissue.error || revokeAccess.error;
+  const busy = create.isPending || updateCampaign.isPending || updateIssuance.isPending || revoke.isPending || reissue.isPending || revokeAccess.isPending;
   const acceptedPercent = useMemo(() => data?.capacity ? Math.min(100, (data.accepted_count / data.capacity) * 100) : 0, [data?.accepted_count, data?.capacity]);
 
   function submitCreate(event: React.FormEvent<HTMLFormElement>) {
@@ -80,6 +82,10 @@ export function InvitationsSection() {
   function submitCampaign(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     updateCampaign.mutate({ beta_ends_at: betaExpiry ? utcIso(betaExpiry) : null });
+  }
+
+  function toggleIssuance(issuancePaused: boolean) {
+    updateIssuance.mutate({ issuance_paused: !issuancePaused });
   }
 
   async function copyInvite() {
@@ -127,18 +133,28 @@ export function InvitationsSection() {
         <p className="mt-2 mb-0 text-sm text-body-muted">Срок кампании действует отдельно от срока каждой ссылки.</p>
       </form>
 
+      <section aria-label="Выдача приглашений" className={`mb-8 rounded-2xl border p-5 ${data.issuance_paused ? 'border-status-warning-border bg-status-warning text-status-warning-text' : 'border-border-light bg-ivory'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="mb-1 text-xl font-semibold text-slate">Выдача приглашений: {data.issuance_paused ? 'приостановлена' : 'активна'}</h2>
+            <p className="mb-0 text-sm text-body-subtle">{data.issuance_paused ? 'Новые ссылки нельзя выпускать. Уже отправленные ссылки и выданный доступ продолжают работать.' : 'Пауза остановит выпуск новых ссылок, но не затронет уже отправленные ссылки и выданный доступ.'}</p>
+          </div>
+          <button type="button" onClick={() => toggleIssuance(data.issuance_paused)} disabled={busy} className="btn-secondary btn-sm min-h-11 disabled:opacity-60">{updateIssuance.isPending ? 'Сохраняем…' : data.issuance_paused ? 'Возобновить выдачу' : 'Приостановить выдачу'}</button>
+        </div>
+      </section>
+
       <form onSubmit={submitCreate} className="mb-8 rounded-2xl border border-border-light bg-ivory p-5">
         <h2 className="mb-4 text-xl font-semibold text-slate">Выпустить персональную ссылку</h2>
         <div className="grid gap-4 md:grid-cols-[minmax(220px,1fr)_minmax(220px,1fr)_auto] md:items-end">
           <label className="grid gap-1 text-sm text-body-subtle">Email получателя
-            <input type="email" required autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} className="min-h-11 rounded-xl border border-border-input bg-ivory px-3 text-slate focus-visible:outline-2 focus-visible:outline-slate" />
+            <input type="email" required autoComplete="off" disabled={data.issuance_paused} value={email} onChange={(event) => setEmail(event.target.value)} className="min-h-11 rounded-xl border border-border-input bg-ivory px-3 text-slate focus-visible:outline-2 focus-visible:outline-slate disabled:opacity-60" />
           </label>
           <label className="grid gap-1 text-sm text-body-subtle">Ссылка действует до (UTC)
-            <input type="datetime-local" required value={inviteExpiry} onChange={(event) => setInviteExpiry(event.target.value)} className="min-h-11 rounded-xl border border-border-input bg-ivory px-3 text-slate focus-visible:outline-2 focus-visible:outline-slate" />
+            <input type="datetime-local" required disabled={data.issuance_paused} value={inviteExpiry} onChange={(event) => setInviteExpiry(event.target.value)} className="min-h-11 rounded-xl border border-border-input bg-ivory px-3 text-slate focus-visible:outline-2 focus-visible:outline-slate disabled:opacity-60" />
           </label>
-          <button type="submit" disabled={busy || data.remaining_count <= 0} className="btn-primary btn-sm min-h-11 disabled:opacity-60">{create.isPending ? 'Выпускаем…' : 'Выпустить'}</button>
+          <button type="submit" disabled={busy || data.remaining_count <= 0 || data.issuance_paused} className="btn-primary btn-sm min-h-11 disabled:opacity-60">{create.isPending ? 'Выпускаем…' : 'Выпустить'}</button>
         </div>
-        <p className="mt-2 mb-0 text-sm text-body-muted">Открытие ссылки не занимает место. Место учитывается при успешном принятии приглашения.</p>
+        <p className="mt-2 mb-0 text-sm text-body-muted">{data.issuance_paused ? 'Приостановлена выдача новых ссылок. Существующие приглашения и доступ остаются действующими.' : 'Открытие ссылки не занимает место. Место учитывается при успешном принятии приглашения.'}</p>
         {createdLink && <div role="status" className="mt-5 rounded-xl border border-status-success-border bg-status-success p-4 text-status-success-text">
           <p className="mb-2 font-semibold">Ссылка выпущена для {createdLink.email}. Отправьте её получателю вручную.</p>
           <div className="flex flex-wrap items-center gap-3"><input aria-label="Персональная ссылка" readOnly value={createdLink.invite_url} className="min-h-11 min-w-0 flex-1 rounded-xl border border-status-success-border bg-ivory px-3 text-sm text-slate" /><button type="button" onClick={copyInvite} className="btn-secondary btn-sm min-h-11">{copied ? 'Скопировано' : 'Скопировать ссылку'}</button></div>
@@ -153,20 +169,20 @@ export function InvitationsSection() {
       <div className={TABLE_WRAPPER}>
         <table className={TABLE}>
           <thead><tr className={TABLE_HEAD_ROW}><th className={TABLE_TH}>Email</th><th className={TABLE_TH}>Статус места</th><th className={TABLE_TH}>Ссылка до (UTC)</th><th className={TABLE_TH}>Принято (UTC)</th><th className={TABLE_TH}>Действия</th></tr></thead>
-          <tbody>{data.invitations.length === 0 ? <tr><td colSpan={5} className={`${TABLE_TD} text-center text-body-subtle`}>Приглашений пока нет</td></tr> : data.invitations.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} busy={busy} onRevoke={() => revoke.mutate(invitation.id)} onRevokeAccess={() => revokeAccess.mutate(invitation.id)} onReissue={(expiry) => reissue.mutate({ id: invitation.id, data: { link_expires_at: utcIso(expiry) } }, { onSuccess: (result) => { setCreatedLink(result); setCopied(false); setReissueTarget(null); window.scrollTo({ top: 0, behavior: 'smooth' }); } })} reissueTarget={reissueTarget} setReissueTarget={setReissueTarget} reissueExpiry={reissueExpiry} setReissueExpiry={setReissueExpiry} />)}</tbody>
+          <tbody>{data.invitations.length === 0 ? <tr><td colSpan={5} className={`${TABLE_TD} text-center text-body-subtle`}>Приглашений пока нет</td></tr> : data.invitations.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} busy={busy} issuancePaused={data.issuance_paused} onRevoke={() => revoke.mutate(invitation.id)} onRevokeAccess={() => revokeAccess.mutate(invitation.id)} onReissue={(expiry) => reissue.mutate({ id: invitation.id, data: { link_expires_at: utcIso(expiry) } }, { onSuccess: (result) => { setCreatedLink(result); setCopied(false); setReissueTarget(null); window.scrollTo({ top: 0, behavior: 'smooth' }); } })} reissueTarget={reissueTarget} setReissueTarget={setReissueTarget} reissueExpiry={reissueExpiry} setReissueExpiry={setReissueExpiry} />)}</tbody>
         </table>
       </div>
     </section>
   );
 }
 
-function InvitationRow({ invitation, busy, onRevoke, onRevokeAccess, onReissue, reissueTarget, setReissueTarget, reissueExpiry, setReissueExpiry }: {
-  invitation: BetaInvitation; busy: boolean; onRevoke: () => void; onRevokeAccess: () => void; onReissue: (expiry: string) => void; reissueTarget: number | null; setReissueTarget: (id: number | null) => void; reissueExpiry: string; setReissueExpiry: (value: string) => void;
+function InvitationRow({ invitation, busy, issuancePaused, onRevoke, onRevokeAccess, onReissue, reissueTarget, setReissueTarget, reissueExpiry, setReissueExpiry }: {
+  invitation: BetaInvitation; busy: boolean; issuancePaused: boolean; onRevoke: () => void; onRevokeAccess: () => void; onReissue: (expiry: string) => void; reissueTarget: number | null; setReissueTarget: (id: number | null) => void; reissueExpiry: string; setReissueExpiry: (value: string) => void;
 }) {
   const canRevoke = invitation.status === 'pending';
-  const canReissue = invitation.status === 'pending' || invitation.status === 'expired' || invitation.status === 'revoked';
+  const canReissue = !issuancePaused && (invitation.status === 'pending' || invitation.status === 'expired' || invitation.status === 'revoked');
   return <>
     <tr><td className={TABLE_TD}>{invitation.email}</td><td className={TABLE_TD}><span className={`${BADGE_BASE} ${statusClass(invitation.status)}`}>{statusLabel(invitation.status)}</span></td><td className={TABLE_TD}>{formatUtc(invitation.link_expires_at)}</td><td className={TABLE_TD}>{formatUtc(invitation.accepted_at)}</td><td className={TABLE_TD}><div className="flex flex-wrap gap-2">{canRevoke && <button type="button" disabled={busy} onClick={onRevoke} className="btn-secondary btn-sm">Отозвать ссылку</button>}{canReissue && <button type="button" disabled={busy} onClick={() => { setReissueTarget(reissueTarget === invitation.id ? null : invitation.id); setReissueExpiry(defaultExpiry()); }} className="btn-secondary btn-sm">Перевыпустить</button>}{invitation.status === 'accepted' && <button type="button" disabled={busy} onClick={onRevokeAccess} className="btn-danger btn-sm">Отозвать доступ</button>}</div></td></tr>
-    {reissueTarget === invitation.id && <tr><td colSpan={5} className={`${TABLE_TD} bg-search-row`}><form onSubmit={(event) => { event.preventDefault(); onReissue(reissueExpiry); }} className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm text-body-subtle">Новый срок ссылки (UTC)<input type="datetime-local" required value={reissueExpiry} onChange={(event) => setReissueExpiry(event.target.value)} className="min-h-11 rounded-xl border border-border-input bg-ivory px-3 text-slate focus-visible:outline-2 focus-visible:outline-slate" /></label><button type="submit" disabled={busy} className="btn-primary btn-sm min-h-11">Выпустить новую ссылку</button><button type="button" onClick={() => setReissueTarget(null)} className="btn-ghost btn-sm min-h-11">Отмена</button><span className="text-sm text-body-subtle">Старый секрет станет недействительным; место сохранится.</span></form></td></tr>}
+    {!issuancePaused && reissueTarget === invitation.id && <tr><td colSpan={5} className={`${TABLE_TD} bg-search-row`}><form onSubmit={(event) => { event.preventDefault(); onReissue(reissueExpiry); }} className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm text-body-subtle">Новый срок ссылки (UTC)<input type="datetime-local" required value={reissueExpiry} onChange={(event) => setReissueExpiry(event.target.value)} className="min-h-11 rounded-xl border border-border-input bg-ivory px-3 text-slate focus-visible:outline-2 focus-visible:outline-slate" /></label><button type="submit" disabled={busy} className="btn-primary btn-sm min-h-11">Выпустить новую ссылку</button><button type="button" onClick={() => setReissueTarget(null)} className="btn-ghost btn-sm min-h-11">Отмена</button><span className="text-sm text-body-subtle">Старый секрет станет недействительным; место сохранится.</span></form></td></tr>}
   </>;
 }

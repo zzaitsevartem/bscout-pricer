@@ -49,7 +49,7 @@ def _digest(token: str) -> str:
 async def _campaign(db: AsyncSession, *, lock: bool = False) -> BetaCampaign:
     await db.execute(
         insert(BetaCampaign)
-        .values(id=1, capacity=CAPACITY)
+        .values(id=1, capacity=CAPACITY, issuance_paused=False)
         .on_conflict_do_nothing(index_elements=[BetaCampaign.id])
     )
     query = select(BetaCampaign).where(BetaCampaign.id == 1)
@@ -73,6 +73,7 @@ async def campaign_summary(db: AsyncSession) -> dict:
         "accepted_count": accepted_count,
         "remaining_count": max(0, campaign.capacity - accepted_count),
         "beta_ends_at": campaign.beta_ends_at,
+        "issuance_paused": campaign.issuance_paused,
     }
 
 
@@ -109,6 +110,12 @@ async def set_campaign_end(db: AsyncSession, beta_ends_at: datetime | None) -> d
     return await campaign_summary(db)
 
 
+async def set_issuance_paused(db: AsyncSession, issuance_paused: bool) -> dict:
+    campaign = await _campaign(db, lock=True)
+    campaign.issuance_paused = issuance_paused
+    return await campaign_summary(db)
+
+
 def _utc(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise BetaCampaignError("timezone_required", "Укажите дату и время с часовым поясом UTC.")
@@ -122,6 +129,13 @@ async def _check_campaign_open(db: AsyncSession, *, lock: bool = False) -> BetaC
     if _utc(campaign.beta_ends_at) <= _now():
         raise BetaCampaignError("campaign_closed", "Кампания уже завершена.")
     return campaign
+
+
+def _check_issuance_unpaused(campaign: BetaCampaign) -> None:
+    if campaign.issuance_paused:
+        raise BetaCampaignError(
+            "invitation_issuance_paused", "Выдача новых приглашений приостановлена."
+        )
 
 
 def _check_expiry(expires_at: datetime) -> datetime:
@@ -167,6 +181,7 @@ async def create_invitation(
     actor_user_id: int,
 ) -> dict:
     campaign = await _check_campaign_open(db, lock=True)
+    _check_issuance_unpaused(campaign)
     expiry = _check_expiry(link_expires_at)
     normalized = normalize_email(email)
     seat = await db.scalar(select(BetaSeat).where(BetaSeat.email == normalized).with_for_update())
@@ -225,7 +240,8 @@ async def reissue_invitation(
     link_expires_at: datetime,
     actor_user_id: int,
 ) -> dict:
-    campaign = await _check_campaign_open(db)
+    campaign = await _check_campaign_open(db, lock=True)
+    _check_issuance_unpaused(campaign)
     expiry = _check_expiry(link_expires_at)
     seat = await db.scalar(select(BetaSeat).where(BetaSeat.id == seat_id).with_for_update())
     if seat is None:

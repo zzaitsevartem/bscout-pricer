@@ -5,6 +5,7 @@ import type {
   BroadcastListResponse,
   BroadcastRecipientListResponse,
   BetaCampaignUpdateRequest,
+  BetaCampaignIssuanceUpdateRequest,
   BetaInvitationCreateRequest,
   BetaInvitationLinkRequest,
   MatchCandidateListParams,
@@ -48,12 +49,23 @@ export function useUpdateBetaCampaign() {
   });
 }
 
+export function useUpdateBetaIssuancePaused() {
+  const invalidate = useInvalidateBetaInvitations();
+  return useMutation({
+    mutationFn: (data: BetaCampaignIssuanceUpdateRequest) =>
+      adminApi.updateBetaIssuancePaused(data).then((response) => response.data),
+    onSuccess: invalidate,
+    onError: invalidate,
+  });
+}
+
 export function useCreateBetaInvitation() {
   const invalidate = useInvalidateBetaInvitations();
   return useMutation({
     mutationFn: (data: BetaInvitationCreateRequest) =>
       adminApi.createBetaInvitation(data).then((response) => response.data),
     onSuccess: invalidate,
+    onError: invalidate,
   });
 }
 
@@ -71,6 +83,7 @@ export function useReissueBetaInvitation() {
     mutationFn: ({ id, data }: { id: number; data: BetaInvitationLinkRequest }) =>
       adminApi.reissueBetaInvitation(id, data).then((response) => response.data),
     onSuccess: invalidate,
+    onError: invalidate,
   });
 }
 

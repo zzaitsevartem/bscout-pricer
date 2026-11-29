@@ -32,6 +32,7 @@ export const betaCampaignSummarySchema = z.object({
   accepted_count: z.number(),
   remaining_count: z.number(),
   beta_ends_at: z.string().nullable(),
+  issuance_paused: z.boolean(),
 });
 
 export const betaInvitationListResponseSchema = betaCampaignSummarySchema.extend({
@@ -54,6 +55,10 @@ export const betaInvitationCreatedSchema = betaInvitationSchema.extend({
 
 export const betaCampaignUpdateRequestSchema = z.object({
   beta_ends_at: z.string().datetime({ offset: true }).nullable(),
+});
+
+export const betaCampaignIssuanceUpdateRequestSchema = z.object({
+  issuance_paused: z.boolean(),
 });
 
 export const adminStatsResponseSchema = z.object({
@@ -278,6 +283,7 @@ export type BetaInvitationCreateRequest = z.infer<typeof betaInvitationCreateReq
 export type BetaInvitationLinkRequest = z.infer<typeof betaInvitationLinkRequestSchema>;
 export type BetaInvitationCreated = z.infer<typeof betaInvitationCreatedSchema>;
 export type BetaCampaignUpdateRequest = z.infer<typeof betaCampaignUpdateRequestSchema>;
+export type BetaCampaignIssuanceUpdateRequest = z.infer<typeof betaCampaignIssuanceUpdateRequestSchema>;
 export type AdminStatsResponse = z.infer<typeof adminStatsResponseSchema>;
 export type OfferImportItem = z.infer<typeof offerImportItemSchema>;
 export type OfferImportRowError = z.infer<typeof offerImportRowErrorSchema>;

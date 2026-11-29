@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database import get_db
 from src.modules.auth.model.user import User
 from src.modules.beta_campaign.schema.beta_campaign import (
+    CampaignIssuanceUpdateRequest,
     CampaignSummary,
     CampaignUpdateRequest,
     InvitationAcceptedResponse,
@@ -24,6 +25,7 @@ from src.modules.beta_campaign.service.beta_campaign_service import (
     revoke_beta_access,
     revoke_invitation,
     set_campaign_end,
+    set_issuance_paused,
     validate_invitation,
 )
 from src.modules.shared import get_current_admin, get_current_user
@@ -53,6 +55,15 @@ async def update_campaign(
         return await set_campaign_end(db, body.beta_ends_at)
     except BetaCampaignError as exc:
         _raise(exc)
+
+
+@admin_router.patch("/campaign/issuance", response_model=CampaignSummary)
+async def update_campaign_issuance(
+    body: CampaignIssuanceUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    return await set_issuance_paused(db, body.issuance_paused)
 
 
 @admin_router.get("/invitations", response_model=InvitationListResponse)
