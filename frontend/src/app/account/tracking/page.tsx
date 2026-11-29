@@ -28,7 +28,7 @@ function UsageBar() {
     return <div className="h-[76px] bg-ivory-elevated animate-pulse rounded-[24px] mb-6" />;
   }
 
-  const { used, limit } = usage.data;
+  const { used, limit, plan } = usage.data;
   const share = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const full = limit > 0 && used >= limit;
 
@@ -36,11 +36,11 @@ function UsageBar() {
     <div className="rounded-[24px] bg-ivory-elevated p-6 mb-6">
       <div className="flex items-baseline justify-between gap-4 mb-3 flex-wrap">
         <div className="text-[15px] text-body">
-          Отслеживается <span className="font-semibold text-slate">{used}</span> из{' '}
+          Занято <span className="font-semibold text-slate">{used}</span> из{' '}
           <span className="font-semibold text-slate">{limit}</span>{' '}
-          {plural(limit, 'товара', 'товаров', 'товаров')}
+          мест{plan === 'advanced' && ' (запчасти и устройства)'}
         </div>
-        {full && (
+        {full && plan !== 'advanced' && (
           <Link href="/tariffs" className="btn-secondary btn-sm">
             Повысить тариф
           </Link>

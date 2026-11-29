@@ -4,10 +4,10 @@ import { planFeatures } from './TariffPlans';
 
 describe('device tracking tariff feature', () => {
   it.each([
-    ['trial', false],
-    ['basic', false],
-    ['advanced', true],
-  ] as const)('parses and displays the server capability for %s', (plan, enabled) => {
+    ['trial', false, 3],
+    ['basic', false, 3],
+    ['advanced', true, 15],
+  ] as const)('parses and displays the server capability for %s', (plan, enabled, limit) => {
     const parsed = planSchema.parse({
       plan,
       name_ru: plan,
@@ -15,7 +15,7 @@ describe('device tracking tariff feature', () => {
       first_payment_price: '0',
       currency: 'RUB',
       duration_days: 30,
-      tracked_products: 10,
+      tracked_products: limit,
       stores: 5,
       fuzzy_search: false,
       price_alerts: false,
@@ -25,6 +25,12 @@ describe('device tracking tariff feature', () => {
       featured: false,
       sort_order: 0,
     });
-    expect(planFeatures(parsed).includes('Отслеживание новых запчастей устройств')).toBe(enabled);
+    const features = planFeatures(parsed);
+    expect(features.includes('Уведомления о новых запчастях для выбранных устройств')).toBe(enabled);
+    expect(features).toContain(
+      enabled
+        ? 'До 15 позиций суммарно (запчасти и устройства)'
+        : 'Отслеживание цен (до 3 товаров)',
+    );
   });
 });

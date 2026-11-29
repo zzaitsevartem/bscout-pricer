@@ -10,6 +10,7 @@ import { $isAuth } from '@/shared/config/store';
 import { usePlans } from '@/models/payment';
 import type { PlanResponse } from '@/models/payment';
 import { formatTariffAmount } from '@/shared/lib/format';
+import { PLAN_USE_CASE } from '@/widgets/TariffPlans';
 
 function formatDays(days: number): string {
   const tail = days % 10;
@@ -31,6 +32,7 @@ function yesNo(value: boolean): string {
 }
 
 const ROWS: { label: string; value: (plan: PlanResponse) => string; bold?: boolean }[] = [
+  { label: 'Для каких задач', value: (plan) => PLAN_USE_CASE[plan.plan] },
   {
     label: 'Цена',
     value: (plan) =>
@@ -47,12 +49,18 @@ const ROWS: { label: string; value: (plan: PlanResponse) => string; bold?: boole
           : `${formatTariffAmount(plan.firstPaymentPrice)} ₽`,
   },
   { label: 'Длительность периода', value: (plan) => formatDays(plan.durationDays) },
-  { label: 'Отслеживаемые товары', value: (plan) => `до ${plan.trackedProducts}` },
+  {
+    label: 'Лимит отслеживания',
+    value: (plan) =>
+      plan.deviceTracking
+        ? `До ${plan.trackedProducts} позиций в сумме (запчасти и устройства)`
+        : `До ${plan.trackedProducts} товаров`,
+  },
   { label: 'Магазины в поиске', value: (plan) => String(plan.stores) },
-  { label: 'Умный поиск (fuzzy)', value: (plan) => yesNo(plan.fuzzySearch) },
+  { label: 'Поиск с опечатками', value: (plan) => yesNo(plan.fuzzySearch) },
   { label: 'Уведомления о снижении цены', value: (plan) => yesNo(plan.priceAlerts) },
   {
-    label: 'Отслеживание новых запчастей устройств',
+    label: 'Уведомления о новых запчастях для выбранных устройств',
     value: (plan) => yesNo(plan.deviceTracking),
   },
   { label: 'Экспорт отчётов (CSV и PDF)', value: (plan) => yesNo(plan.exportReports) },
@@ -76,12 +84,11 @@ export default function TariffsPage() {
         </div>
 
         <div className="text-center border-b-0 pt-0 max-w-[600px] mx-auto mb-12">
-          <p className="font-montserrat text-xs uppercase tracking-[0.04em] text-body-muted mb-2">Тарифы</p>
-          <h1 className="text-[40px] font-semibold text-slate mb-2">Выберите свой план</h1>
+          <h1 className="text-[40px] font-semibold text-slate mb-2">Тарифы BScout</h1>
           <p className="text-lg text-body">
             {trial
-              ? `Начните с бесплатного пробного периода на ${formatDays(trial.durationDays)}. Затем выберите тариф, который подходит вашим задачам.`
-              : 'Выберите тариф, который подходит вашим задачам.'}
+              ? `Попробуйте сравнение цен бесплатно в течение ${formatDays(trial.durationDays)}.`
+              : 'Сравнивайте цены на запчасти и следите за нужными позициями.'}
           </p>
         </div>
 

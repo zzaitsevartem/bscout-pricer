@@ -238,6 +238,6 @@ async def test_tracked_products_limit_matches_plan_matrix(db_session):
     await _add_subscription(db_session, advanced_user.id, plan=PlanEnum.advanced, ends_in_days=30)
 
     assert await tracked_products_limit_for(db_session, nosub_user.id) == 0
-    assert await tracked_products_limit_for(db_session, trial_user.id) == 10
-    assert await tracked_products_limit_for(db_session, basic_user.id) == 100
-    assert await tracked_products_limit_for(db_session, advanced_user.id) == 500
+    assert await tracked_products_limit_for(db_session, trial_user.id) == 3
+    assert await tracked_products_limit_for(db_session, basic_user.id) == 3
+    assert await tracked_products_limit_for(db_session, advanced_user.id) == 15

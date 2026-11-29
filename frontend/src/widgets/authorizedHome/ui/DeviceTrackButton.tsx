@@ -1,7 +1,7 @@
 'use client';
 import { useUnit } from 'effector-react';
 import { $isAuth } from '@/shared/config/store';
-import { useDeviceTrackingMutation, useTrackedDevices, useTrackingUsage } from '@/models/tracking';
+import { trackingGate, useDeviceTrackingMutation, useTrackedDevices, useTrackingUsage } from '@/models/tracking';
 
 export function DeviceTrackButton({ id, name }: { id: number; name: string }) {
   const isAuth = useUnit($isAuth);
@@ -21,7 +21,9 @@ export function DeviceTrackButton({ id, name }: { id: number; name: string }) {
         {tracked ? 'Перестать отслеживать устройство' : 'Отслеживать новые запчасти'}
       </button>
       {(devices.isError || mutation.isError) && (
-        <p role="alert">Не удалось изменить отслеживание {name}. Попробуйте ещё раз.</p>
+        <p role="alert">
+          {trackingGate(mutation.error)?.message ?? `Не удалось изменить отслеживание ${name}. Попробуйте ещё раз.`}
+        </p>
       )}
     </div>
   );

@@ -27,13 +27,15 @@ const {
   },
   mutationError: { current: false },
 }));
-const { mutate, reset } = vi.hoisted(() => ({
+const { mutate, reset, trackingGate } = vi.hoisted(() => ({
   mutate: vi.fn(),
+  trackingGate: vi.fn(),
   reset: vi.fn(() => {
     mutationError.current = false;
   }),
 }));
 vi.mock('@/models/tracking', () => ({
+  trackingGate,
   useTrackingUsage: () => ({ data: { plan: plan.current } }),
   useTrackedDevices: () => ({ data: trackedDevices.current }),
   useDeviceTrackingMutation: () => ({
@@ -55,6 +57,7 @@ afterEach(() => {
     { id: 1, name: 'iPhone 15', brand: 'Apple', model_key: 'apple-iphone-15' },
   ];
   mutationError.current = false;
+  trackingGate.mockReset();
 });
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -129,6 +132,15 @@ describe('device tracking', () => {
       'role',
       'alert',
     );
+  });
+
+  it('shows the shared quota error when the device cannot be added', () => {
+    mutationError.current = true;
+    trackingGate.mockReturnValue({ message: 'Освободите место в списке отслеживания.' });
+
+    render(<DeviceTracking />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Освободите место в списке отслеживания.');
   });
 
   it('asks the user to add the first device when none are tracked', () => {

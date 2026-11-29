@@ -16,13 +16,13 @@ def test_every_plan_has_a_price():
 
 def test_trial_is_free_paid_plans_are_not():
     assert PaymentService.PLAN_PRICES[PlanEnum.trial] == Decimal("0")
-    assert PaymentService.PLAN_PRICES[PlanEnum.basic] == Decimal("399")
-    assert PaymentService.PLAN_PRICES[PlanEnum.advanced] == Decimal("499")
+    assert PaymentService.PLAN_PRICES[PlanEnum.basic] == Decimal("199")
+    assert PaymentService.PLAN_PRICES[PlanEnum.advanced] == Decimal("249")
 
 
 @pytest.mark.parametrize(
     ("plan", "expected"),
-    [(PlanEnum.trial, "0"), (PlanEnum.basic, "319"), (PlanEnum.advanced, "399")],
+    [(PlanEnum.trial, "0"), (PlanEnum.basic, "159"), (PlanEnum.advanced, "199")],
 )
 def test_first_payment_prices_are_whole_rubles(plan, expected):
     assert price_for(plan, first_payment=True) == Decimal(expected)

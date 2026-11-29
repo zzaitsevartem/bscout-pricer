@@ -142,12 +142,14 @@ function SubscriptionContent() {
                       </p>
                       {trackingUsage.data && (
                         <p className="text-[14px] text-body-subtle mt-2 mb-0">
-                          Отслеживаемых товаров: {trackingUsage.data.used} из {trackingUsage.data.limit}
+                          Занято мест для отслеживания: {trackingUsage.data.used} из {trackingUsage.data.limit}
+                          {trackingUsage.data.plan === 'advanced' && ' (запчасти и устройства)'}
                         </p>
                       )}
                       {currentPlanDefinition && !trackingUsage.data && (
                         <p className="text-[14px] text-body-subtle mt-2 mb-0">
-                          Лимит отслеживаемых товаров: {currentPlanDefinition.trackedProducts}
+                          Мест для отслеживания: {currentPlanDefinition.trackedProducts}
+                          {currentPlanDefinition.deviceTracking && ' (запчасти и устройства)'}
                         </p>
                       )}
                     </div>

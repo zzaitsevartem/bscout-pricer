@@ -13,6 +13,15 @@ from src.modules.tracking.service.alert_service import AlertService
 
 class DeviceTrackingService:
     @staticmethod
+    async def is_tracked(db: AsyncSession, user_id: int, device_id: int) -> bool:
+        result = await db.execute(
+            select(TrackedDevice.id).where(
+                TrackedDevice.user_id == user_id, TrackedDevice.device_id == device_id
+            )
+        )
+        return result.scalar_one_or_none() is not None
+
+    @staticmethod
     async def list_for_user(db: AsyncSession, user_id: int) -> list[dict]:
         rows = (
             await db.execute(

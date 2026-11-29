@@ -20,8 +20,8 @@ describe('planLabel / planPrice', () => {
 
   it('maps known plans to prices', () => {
     expect(planPrice('trial')).toBe('0 ₽');
-    expect(planPrice('basic')).toBe('399 ₽ / месяц');
-    expect(planPrice('advanced')).toBe('499 ₽ / месяц');
+    expect(planPrice('basic')).toBe('199 ₽ / 30 дней');
+    expect(planPrice('advanced')).toBe('249 ₽ / 30 дней');
   });
 });
 

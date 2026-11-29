@@ -20,11 +20,11 @@ export const trackingKeys = {
 };
 
 export type TrackingGate =
-  | { kind: 'limit'; message: string; used: number; limit: number }
+  | { kind: 'limit'; message: string; used: number; limit: number; plan: string | null }
   | { kind: 'subscription'; message: string }
   | { kind: 'other'; message: string };
 
-const LIMIT_FALLBACK = 'Достигнут лимит отслеживаемых товаров по вашему тарифу.';
+const LIMIT_FALLBACK = 'Лимит отслеживания исчерпан. Освободите место в списке.';
 const SUBSCRIPTION_FALLBACK =
   'Требуется активная подписка. Оформите тариф, чтобы отслеживать товары.';
 const OTHER_FALLBACK = 'Не удалось выполнить действие. Попробуйте ещё раз.';
@@ -52,9 +52,10 @@ export function trackingGate(error: unknown): TrackingGate | null {
         message: parsed.data.message,
         used: parsed.data.used,
         limit: parsed.data.limit,
+        plan: parsed.data.plan,
       };
     }
-    return { kind: 'limit', message: LIMIT_FALLBACK, used: 0, limit: 0 };
+    return { kind: 'limit', message: LIMIT_FALLBACK, used: 0, limit: 0, plan: null };
   }
 
   if (status === 403) {
@@ -166,6 +167,6 @@ export function useDeviceTrackingMutation() {
   return useMutation({
     mutationFn: ({ id, remove }: { id: number; remove?: boolean }) =>
       remove ? trackingApi.removeDevice(id) : trackingApi.addDevice(id),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['tracking', 'devices'] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: trackingKeys.all }),
   });
 }

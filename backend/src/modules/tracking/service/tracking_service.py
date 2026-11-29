@@ -3,9 +3,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.modules.auth.model.user import User
 from src.modules.products.model.product import Product, StoreOffer
 from src.modules.products.service.comparison_service import ComparisonService
-from src.modules.tracking.model.tracking import TrackedProduct
+from src.modules.tracking.model.tracking import TrackedDevice, TrackedProduct
 
 CENTS = Decimal("0.01")
 
@@ -84,14 +85,25 @@ class TrackingService:
         }
 
     @staticmethod
-    async def count_active(db: AsyncSession, user_id: int) -> int:
-        result = await db.execute(
+    async def lock_quota(db: AsyncSession, user_id: int) -> None:
+        await db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+
+    @staticmethod
+    async def count_active(db: AsyncSession, user_id: int, include_devices: bool = False) -> int:
+        products = (
             select(func.count())
             .select_from(TrackedProduct)
             .where(TrackedProduct.user_id == user_id)
             .where(TrackedProduct.is_active.is_(True))
         )
-        return result.scalar() or 0
+        if not include_devices:
+            return (await db.execute(products)).scalar_one()
+
+        devices = (
+            select(func.count()).select_from(TrackedDevice).where(TrackedDevice.user_id == user_id)
+        )
+        total = select(products.scalar_subquery() + devices.scalar_subquery())
+        return (await db.execute(total)).scalar_one()
 
     @staticmethod
     async def get_by_id(db: AsyncSession, user_id: int, tracked_id: int) -> TrackedProduct | None:

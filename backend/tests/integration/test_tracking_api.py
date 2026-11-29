@@ -276,53 +276,60 @@ async def test_repeated_create_is_idempotent_and_does_not_duplicate(client, db_s
     assert len(rows) == 1
 
 
-async def test_trial_plan_blocks_eleventh_tracked_product(client, db_session):
-    _, token = await _make_user(db_session, "track-trial-limit@example.com", plan=PlanEnum.trial)
+@pytest.mark.parametrize("plan", [PlanEnum.trial, PlanEnum.basic])
+async def test_trial_and_basic_block_fourth_tracked_product(client, db_session, plan):
+    _, token = await _make_user(db_session, "track-limit@example.com", plan=plan)
     refs = await _make_dictionaries(db_session)
-    products = await _make_products(db_session, refs, 11, "trial")
+    products = await _make_products(db_session, refs, 4, "limit")
 
-    for product in products[:10]:
+    for product in products[:3]:
         created = await client.post(
             "/api/tracking", json={"productId": product.id}, headers=_auth(token)
         )
         assert created.status_code == 201, created.text
 
     blocked = await client.post(
-        "/api/tracking", json={"productId": products[10].id}, headers=_auth(token)
+        "/api/tracking", json={"productId": products[3].id}, headers=_auth(token)
     )
 
     assert blocked.status_code == 402, blocked.text
     detail = blocked.json()["detail"]
     assert detail["code"] == "tracking_limit_reached"
-    assert detail["limit"] == 10
-    assert detail["used"] == 10
-    assert detail["plan"] == "trial"
-    assert "10" in detail["message"]
+    assert detail["limit"] == 3
+    assert detail["used"] == 3
+    assert detail["plan"] == plan.value
 
 
-async def test_advanced_plan_allows_500_tracked_products(client, db_session):
+async def test_advanced_plan_shares_15_slots_between_parts_and_devices(client, db_session):
     user, token = await _make_user(
         db_session, "track-adv-limit@example.com", plan=PlanEnum.advanced, ends_in_days=30
     )
     refs = await _make_dictionaries(db_session)
-    products = await _make_products(db_session, refs, 501, "adv")
+    products = await _make_products(db_session, refs, 15, "adv")
+    await _seed_tracked(db_session, user.id, products[:14])
+    second_device = Device(brand_id=refs["brand"].id, name="iPhone 15", model_key="apple-iphone-15")
+    db_session.add(second_device)
+    await db_session.flush()
 
-    await _seed_tracked(db_session, user.id, products[:499])
+    headers = _auth(token)
+    device_path = f"/api/tracking/devices/{refs['cluster'].device_id}"
+    assert (await client.put(device_path, headers=headers)).status_code == 200
+    assert (await client.put(device_path, headers=headers)).status_code == 200
 
-    five_hundredth = await client.post(
-        "/api/tracking", json={"productId": products[499].id}, headers=_auth(token)
-    )
-    over_limit = await client.post(
-        "/api/tracking", json={"productId": products[500].id}, headers=_auth(token)
-    )
+    product = {"productId": products[14].id}
+    blocked_part = await client.post("/api/tracking", json=product, headers=headers)
+    blocked_device = await client.put(f"/api/tracking/devices/{second_device.id}", headers=headers)
+    for blocked in (blocked_part, blocked_device):
+        assert blocked.status_code == 402, blocked.text
+        detail = blocked.json()["detail"]
+        assert detail["code"] == "tracking_limit_reached"
+        assert detail["limit"] == detail["used"] == 15
+        assert detail["plan"] == "advanced"
 
-    assert five_hundredth.status_code == 201, five_hundredth.text
-    assert over_limit.status_code == 402, over_limit.text
-    detail = over_limit.json()["detail"]
-    assert detail["code"] == "tracking_limit_reached"
-    assert detail["limit"] == 500
-    assert detail["used"] == 500
-    assert detail["plan"] == "advanced"
+    usage = await client.get("/api/tracking/usage", headers=headers)
+    assert usage.json() == {"used": 15, "limit": 15, "remaining": 0, "plan": "advanced"}
+    assert (await client.delete(device_path, headers=headers)).status_code == 204
+    assert (await client.post("/api/tracking", json=product, headers=headers)).status_code == 201
 
 
 async def test_list_returns_only_own_tracked_products(client, db_session):
@@ -409,7 +416,7 @@ async def test_usage_counts_only_active_tracked_products(client, db_session):
     resp = await client.get("/api/tracking/usage", headers=_auth(token))
 
     assert resp.status_code == 200, resp.text
-    assert resp.json() == {"used": 2, "limit": 10, "remaining": 8, "plan": "trial"}
+    assert resp.json() == {"used": 2, "limit": 3, "remaining": 1, "plan": "trial"}
 
 
 async def test_usage_reflects_plan_limit(client, db_session):
@@ -422,7 +429,7 @@ async def test_usage_reflects_plan_limit(client, db_session):
 
     resp = await client.get("/api/tracking/usage", headers=_auth(token))
 
-    assert resp.json() == {"used": 1, "limit": 100, "remaining": 99, "plan": "basic"}
+    assert resp.json() == {"used": 1, "limit": 3, "remaining": 2, "plan": "basic"}
 
 
 async def test_patch_updates_target_price_and_flags(client, db_session):
@@ -507,10 +514,10 @@ async def test_patch_foreign_tracked_product_returns_404(client, db_session):
 async def test_patch_reactivation_over_limit_is_blocked(client, db_session):
     user, token = await _make_user(db_session, "track-reactivate@example.com")
     refs = await _make_dictionaries(db_session)
-    products = await _make_products(db_session, refs, 11, "react")
+    products = await _make_products(db_session, refs, 4, "react")
 
-    await _seed_tracked(db_session, user.id, products[:10], is_active=True)
-    await _seed_tracked(db_session, user.id, products[10:], is_active=False)
+    await _seed_tracked(db_session, user.id, products[:3], is_active=True)
+    await _seed_tracked(db_session, user.id, products[3:], is_active=False)
 
     inactive = (
         await db_session.execute(
@@ -526,7 +533,7 @@ async def test_patch_reactivation_over_limit_is_blocked(client, db_session):
 
     assert resp.status_code == 402, resp.text
     assert resp.json()["detail"]["code"] == "tracking_limit_reached"
-    assert resp.json()["detail"]["used"] == 10
+    assert resp.json()["detail"]["used"] == 3
 
 
 async def test_delete_removes_tracked_product(client, db_session):
@@ -553,11 +560,11 @@ async def test_delete_removes_tracked_product(client, db_session):
 async def test_delete_frees_a_slot_for_the_plan_limit(client, db_session):
     user, token = await _make_user(db_session, "track-delete-slot@example.com")
     refs = await _make_dictionaries(db_session)
-    products = await _make_products(db_session, refs, 11, "slot")
-    await _seed_tracked(db_session, user.id, products[:10])
+    products = await _make_products(db_session, refs, 4, "slot")
+    await _seed_tracked(db_session, user.id, products[:3])
 
     blocked = await client.post(
-        "/api/tracking", json={"productId": products[10].id}, headers=_auth(token)
+        "/api/tracking", json={"productId": products[3].id}, headers=_auth(token)
     )
     assert blocked.status_code == 402, blocked.text
 
@@ -570,7 +577,7 @@ async def test_delete_frees_a_slot_for_the_plan_limit(client, db_session):
     assert removed.status_code == 204, removed.text
 
     retried = await client.post(
-        "/api/tracking", json={"productId": products[10].id}, headers=_auth(token)
+        "/api/tracking", json={"productId": products[3].id}, headers=_auth(token)
     )
 
     assert retried.status_code == 201, retried.text
@@ -618,7 +625,7 @@ async def test_deactivated_tracking_frees_usage_counter(client, db_session):
 
     assert before.json()["used"] == 2
     assert after.json()["used"] == 1
-    assert after.json()["remaining"] == 9
+    assert after.json()["remaining"] == 2
 
 
 async def test_device_tracking_baseline_matching_and_entitlements(client, db_session):
@@ -731,6 +738,44 @@ async def test_new_device_product_notification_is_visible_to_owner(client, db_se
     )
     assert stranger_response.status_code == 200
     assert stranger_response.json()["total"] == 0
+
+
+async def test_concurrent_part_and_device_additions_cannot_take_the_same_slot(db_engine):
+    import asyncio
+
+    from httpx import ASGITransport, AsyncClient
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from src.database import get_db
+
+    factory = async_sessionmaker(db_engine, expire_on_commit=False)
+    async with factory() as db:
+        user, token = await _make_user(db, "tracking-quota@example.com", PlanEnum.advanced)
+        refs = await _make_dictionaries(db)
+        products = await _make_products(db, refs, 15, "concurrent-quota")
+        await _seed_tracked(db, user.id, products[:14])
+        device_id = refs["cluster"].device_id
+        product_id = products[14].id
+        await db.commit()
+
+    async def override_db():
+        async with factory() as db:
+            async with db.begin():
+                yield db
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            headers = _auth(token)
+            part, device = await asyncio.gather(
+                client.post("/api/tracking", json={"productId": product_id}, headers=headers),
+                client.put(f"/api/tracking/devices/{device_id}", headers=headers),
+            )
+            assert (part.status_code, device.status_code) in {(201, 402), (402, 200)}
+            usage = await client.get("/api/tracking/usage", headers=headers)
+            assert usage.json() == {"used": 15, "limit": 15, "remaining": 0, "plan": "advanced"}
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 async def test_device_tracking_concurrent_scans_notify_once(db_engine):

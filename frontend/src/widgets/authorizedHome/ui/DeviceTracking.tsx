@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { catalogApi } from '@/models/catalog';
 import { ProductSearchField } from '@/widgets/ProductSearch/ui/ProductSearchField';
-import { useDeviceTrackingMutation, useTrackedDevices } from '@/models/tracking';
+import { trackingGate, useDeviceTrackingMutation, useTrackedDevices } from '@/models/tracking';
 import { RemoveTrackingDialog } from './RemoveTrackingDialog';
 import { TrackingPreviewCard, TrackingPreviewRow } from './TrackingPreviewCard';
 
@@ -118,7 +118,9 @@ export function DeviceTracking() {
           </div>
           {frequentError && <p role="alert">Не удалось найти устройство. Попробуйте ещё раз.</p>}
           {mutation.isError && (
-            <p role="alert">Не удалось изменить отслеживание. Попробуйте ещё раз.</p>
+            <p role="alert">
+              {trackingGate(mutation.error)?.message ?? 'Не удалось изменить отслеживание. Попробуйте ещё раз.'}
+            </p>
           )}
         </div>
       </div>

@@ -6,9 +6,8 @@ from src.middleware.subscription_guard import (
     get_current_plan,
     require_active_subscription,
     require_feature,
-    tracked_products_limit_for,
 )
-from src.modules.auth.model.user import Subscription, User
+from src.modules.auth.model.user import PlanEnum, Subscription, User
 from src.modules.payment.service.plans import get_plan
 from src.modules.shared import get_current_user
 from src.modules.tracking.schema.tracking import (
@@ -32,18 +31,26 @@ PRODUCT_NOT_FOUND = "Canonical product not found"
 TRACKED_NOT_FOUND = "Tracked product not found"
 
 
-def _limit_reached_detail(plan, limit: int, used: int) -> dict:
-    name_ru = get_plan(plan).name_ru if plan is not None else "—"
-    return {
-        "code": TRACKING_LIMIT_REACHED_CODE,
-        "limit": limit,
-        "used": used,
-        "plan": plan.value if plan is not None else None,
-        "message": (
-            f"Достигнут лимит тарифа «{name_ru}»: отслеживается {used} из {limit} товаров. "
-            f"Перейдите на более высокий тариф, чтобы отслеживать больше позиций."
-        ),
-    }
+async def _require_tracking_slot(db: AsyncSession, user_id: int, plan: PlanEnum) -> None:
+    definition = get_plan(plan)
+    limit = definition.tracked_products
+    used = await TrackingService.count_active(
+        db, user_id, include_devices=definition.device_tracking
+    )
+    if used >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "code": TRACKING_LIMIT_REACHED_CODE,
+                "limit": limit,
+                "used": used,
+                "plan": plan.value,
+                "message": (
+                    f"Лимит тарифа «{definition.name_ru}» — {limit}. Сейчас занято мест: {used}. "
+                    "Освободите место в списке отслеживания, чтобы добавить новую позицию."
+                ),
+            },
+        )
 
 
 @router.get(
@@ -60,13 +67,17 @@ async def list_tracked_devices(
 @router.put(
     "/devices/{device_id}",
     response_model=TrackedDeviceMutationResponse,
-    dependencies=[Depends(require_feature("device_tracking"))],
 )
 async def track_device(
     device_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    subscription: Subscription = Depends(require_feature("device_tracking")),
 ):
+    await TrackingService.lock_quota(db, current_user.id)
+    if await DeviceTrackingService.is_tracked(db, current_user.id, device_id):
+        return {"device_id": device_id}
+    await _require_tracking_slot(db, current_user.id, subscription.plan)
     result = await DeviceTrackingService.add(db, current_user.id, device_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Device not found")
@@ -91,9 +102,12 @@ async def get_tracking_usage(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    used = await TrackingService.count_active(db, current_user.id)
-    limit = await tracked_products_limit_for(db, current_user.id)
     plan = await get_current_plan(db, current_user.id)
+    definition = get_plan(plan) if plan is not None else None
+    used = await TrackingService.count_active(
+        db, current_user.id, include_devices=bool(definition and definition.device_tracking)
+    )
+    limit = definition.tracked_products if definition is not None else 0
     return TrackingUsageResponse(
         used=used,
         limit=limit,
@@ -124,7 +138,6 @@ async def list_tracked_products(
     "",
     response_model=TrackedProductResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=GATED,
 )
 async def create_tracked_product(
     payload: TrackedProductCreateRequest,
@@ -137,6 +150,7 @@ async def create_tracked_product(
     if snapshot is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=PRODUCT_NOT_FOUND)
 
+    await TrackingService.lock_quota(db, current_user.id)
     existing = await TrackingService.get_by_product(db, current_user.id, payload.product_id)
     if existing is not None and existing.is_active:
         if payload.target_price is not None:
@@ -145,13 +159,7 @@ async def create_tracked_product(
         response.status_code = status.HTTP_200_OK
         return await TrackingService.build_response(db, existing, snapshot)
 
-    used = await TrackingService.count_active(db, current_user.id)
-    limit = await tracked_products_limit_for(db, current_user.id)
-    if used >= limit:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=_limit_reached_detail(subscription.plan, limit, used),
-        )
+    await _require_tracking_slot(db, current_user.id, subscription.plan)
 
     if existing is not None:
         tracked = await TrackingService.reactivate(
@@ -170,27 +178,22 @@ async def create_tracked_product(
     return await TrackingService.build_response(db, tracked, snapshot)
 
 
-@router.patch("/{tracked_id}", response_model=TrackedProductResponse, dependencies=GATED)
+@router.patch("/{tracked_id}", response_model=TrackedProductResponse)
 async def update_tracked_product(
     tracked_id: int,
     payload: TrackedProductUpdateRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    subscription: Subscription = Depends(require_active_subscription),
 ):
+    await TrackingService.lock_quota(db, current_user.id)
     tracked = await TrackingService.get_by_id(db, current_user.id, tracked_id)
     if tracked is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=TRACKED_NOT_FOUND)
 
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("is_active") is True and not tracked.is_active:
-        used = await TrackingService.count_active(db, current_user.id)
-        limit = await tracked_products_limit_for(db, current_user.id)
-        if used >= limit:
-            plan = await get_current_plan(db, current_user.id)
-            raise HTTPException(
-                status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail=_limit_reached_detail(plan, limit, used),
-            )
+        await _require_tracking_slot(db, current_user.id, subscription.plan)
 
     tracked = await TrackingService.apply_update(db, tracked, changes)
     return await TrackingService.build_response(db, tracked)

@@ -8,6 +8,12 @@ import type { PlanResponse } from '@/models/payment';
 import type { Plan } from '@/models/user';
 import { formatTariffAmount } from '@/shared/lib/format';
 
+export const PLAN_USE_CASE: Record<Plan, string> = {
+  trial: 'Познакомьтесь с поиском и сравнением цен бесплатно.',
+  basic: 'Для разовых покупок и сравнения цен на нужные запчасти.',
+  advanced: 'Для регулярных закупок и мониторинга запчастей по моделям устройств.',
+};
+
 function formatDays(days: number): string {
   const tail = days % 10;
   const teen = days % 100;
@@ -25,21 +31,22 @@ function formatDays(days: number): string {
 
 export function planFeatures(plan: PlanResponse): string[] {
   const features = [
-    `${plan.stores} магазинов в поиске`,
-    plan.fuzzySearch ? 'Умный поиск (fuzzy)' : 'Точный и частичный поиск',
-    `До ${plan.trackedProducts} отслеживаемых товаров`,
+    plan.deviceTracking
+      ? `До ${plan.trackedProducts} позиций суммарно (запчасти и устройства)`
+      : `Отслеживание цен (до ${plan.trackedProducts} товаров)`,
+    `Сравнение цен в ${plan.stores} магазинах`,
   ];
+  if (plan.fuzzySearch) {
+    features.push('Поиск запчастей с опечатками');
+  }
   if (plan.priceAlerts) {
     features.push('Уведомления о снижении цен');
   }
   if (plan.deviceTracking) {
-    features.push('Отслеживание новых запчастей устройств');
+    features.push('Уведомления о новых запчастях для выбранных устройств');
   }
   if (plan.exportReports) {
     features.push('Экспорт отчётов PDF/CSV');
-  }
-  if (plan.supportRu && plan.supportRu !== '—') {
-    features.push(`Поддержка: ${plan.supportRu}`);
   }
   return features;
 }
@@ -102,7 +109,7 @@ export const TariffPlans: React.FC<TariffPlansProps> = ({
       )}
 
       {ordered.length > 0 && (
-        <div className="grid grid-cols-3 gap-6 items-start max-lg:grid-cols-1 max-lg:max-w-[480px] max-lg:mx-auto">
+        <div className="grid grid-cols-3 gap-6 max-lg:grid-cols-1 max-lg:max-w-[480px] max-lg:mx-auto">
           {ordered.map((plan) => {
             const isAdvanced = plan.featured;
             const isFree = plan.price === 0;
@@ -118,17 +125,11 @@ export const TariffPlans: React.FC<TariffPlansProps> = ({
                 key={plan.plan}
                 className={`relative rounded-[24px] flex flex-col ${
                   isAdvanced
-                    ? 'bg-slate text-ivory p-[31px] pt-[48px] z-10 -my-4 max-lg:my-0 max-lg:pt-[31px]'
+                    ? 'bg-slate text-ivory p-[31px]'
                     : 'bg-ivory-elevated p-[31px]'
                 }`}
               >
-                {isAdvanced && (
-                  <div className="absolute -top-[8px] left-1/2 -translate-x-1/2 bg-green-discount !text-white text-[13px] font-semibold px-4 py-[6px] rounded-full whitespace-nowrap shadow-md max-lg:static max-lg:translate-x-0 max-lg:mb-4 max-lg:rounded-full max-lg:text-center">
-                    Выбирают чаще
-                  </div>
-                )}
-
-                <div className="absolute top-[24px] right-[24px] z-10 max-lg:relative max-lg:top-0 max-lg:right-0 max-lg:float-right max-lg:-mt-[28px]">
+                <div className="absolute top-[24px] right-[24px] z-10">
                   <div className="relative tooltip-trigger">
                     <button
                       type="button"
@@ -165,6 +166,10 @@ export const TariffPlans: React.FC<TariffPlansProps> = ({
                 >
                   {plan.nameRu}
                 </span>
+
+                <p className={`mb-4 text-[15px] ${isAdvanced ? 'text-featured-copy' : 'text-body-subtle'}`}>
+                  {PLAN_USE_CASE[plan.plan]}
+                </p>
 
                 <div
                   className={`text-[40px] font-bold leading-none mb-2 ${

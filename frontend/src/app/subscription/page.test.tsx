@@ -28,14 +28,14 @@ const subscription = {
 const plan = {
   plan: 'basic',
   name_ru: 'Базовый',
-  price: 490,
-  first_payment_price: 490,
+  price: 199,
+  first_payment_price: 159,
   currency: 'RUB',
   duration_days: 30,
-  tracked_products: 10,
+  tracked_products: 3,
   stores: 5,
   fuzzy_search: false,
-  price_alerts: true,
+  price_alerts: false,
   device_tracking: false,
   export_reports: false,
   support_ru: 'email',
@@ -81,16 +81,16 @@ afterAll(() => server.close());
 
 describe('SubscriptionPage tracking usage', () => {
   it('shows the real counter instead of promising it for later', async () => {
-    mockApi({ used: 3, limit: 10, remaining: 7 });
+    mockApi({ used: 2, limit: 3, remaining: 1 });
 
     renderPage();
 
-    expect(await screen.findByText('Отслеживаемых товаров: 3 из 10')).toBeInTheDocument();
+    expect(await screen.findByText('Занято мест для отслеживания: 2 из 3')).toBeInTheDocument();
     expect(screen.queryByText(/появится позже/)).not.toBeInTheDocument();
   });
 
   it('falls back to the plan limit when usage is unavailable', async () => {
-    mockApi({ used: 0, limit: 10, remaining: 10 });
+    mockApi({ used: 0, limit: 3, remaining: 3 });
     server.use(
       http.get('*/api/tracking/usage', () =>
         HttpResponse.json({ detail: 'Нет подписки' }, { status: 404 }),
@@ -99,15 +99,15 @@ describe('SubscriptionPage tracking usage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Лимит отслеживаемых товаров: 10')).toBeInTheDocument();
+    expect(await screen.findByText('Мест для отслеживания: 3')).toBeInTheDocument();
     expect(screen.queryByText(/появится позже/)).not.toBeInTheDocument();
   });
 
   it('reports a full quota', async () => {
-    mockApi({ used: 10, limit: 10, remaining: 0 });
+    mockApi({ used: 3, limit: 3, remaining: 0 });
 
     renderPage();
 
-    expect(await screen.findByText('Отслеживаемых товаров: 10 из 10')).toBeInTheDocument();
+    expect(await screen.findByText('Занято мест для отслеживания: 3 из 3')).toBeInTheDocument();
   });
 });

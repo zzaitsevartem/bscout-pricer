@@ -8,8 +8,8 @@ const PLAN_LABELS: Record<Plan, string> = {
 
 const PLAN_PRICES: Record<Plan, string> = {
   trial: '0 ₽',
-  basic: '399 ₽ / месяц',
-  advanced: '499 ₽ / месяц',
+  basic: '199 ₽ / 30 дней',
+  advanced: '249 ₽ / 30 дней',
 };
 
 export function planLabel(plan: Plan): string {

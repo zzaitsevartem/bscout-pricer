@@ -46,7 +46,7 @@ function GateNotice({ gate, compact }: { gate: TrackingGate; compact: boolean })
       )}
     >
       <p className="mb-2">{gate.message}</p>
-      {(gate.kind === 'limit' || gate.kind === 'subscription') && (
+      {((gate.kind === 'limit' && gate.plan !== 'advanced') || gate.kind === 'subscription') && (
         <Link href="/tariffs" className="btn-secondary btn-sm">
           {gate.kind === 'limit' ? 'Повысить тариф' : 'Выбрать тариф'}
         </Link>
