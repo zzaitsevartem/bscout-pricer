@@ -4,19 +4,23 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SupportPanel } from './SupportPanel';
 
 const state = vi.hoisted(() => ({
+  isAuth: true,
   conversation: { data: { id: 1, messages: [{ id: 2, sender_id: 8, sender_role: 'staff', body: '<img src=x onerror=alert(1)>', created_at: '2026-11-29T12:00:00Z' }] }, isLoading: false, isError: false },
+  conversationQuery: vi.fn(),
   sendFeedback: vi.fn(), sendMessage: vi.fn(),
 }));
 
-vi.mock('effector-react', () => ({ useUnit: () => true }));
-vi.mock('@/models/user', () => ({ useMe: () => ({ data: { id: 8 } }) }));
+vi.mock('effector-react', () => ({ useUnit: () => state.isAuth }));
+vi.mock('@/models/user', () => ({ useMe: () => ({ data: state.isAuth ? { id: 8 } : undefined }) }));
 vi.mock('@/models/support', () => ({
-  useMySupportConversation: () => state.conversation,
+  useMySupportConversation: (...args: unknown[]) => { state.conversationQuery(...args); return state.conversation; },
   useSendPrivateFeedback: () => ({ mutate: state.sendFeedback, isPending: false, isSuccess: false, isError: false }),
   useSendSupportMessage: () => ({ mutate: state.sendMessage, isPending: false, isError: false }),
 }));
 
 afterEach(() => {
+  state.isAuth = true;
+  state.conversationQuery.mockReset();
   state.sendFeedback.mockReset();
   state.sendMessage.mockReset();
 });
@@ -76,4 +80,18 @@ it('keeps support chat available when closed beta feedback is disabled', async (
   expect(screen.queryByRole('button', { name: 'Закрытый отзыв' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Поддержка' }));
   expect(screen.getByLabelText('Сообщение команде поддержки')).toBeInTheDocument();
+});
+
+it('offers guests a login route without exposing the private conversation or composer', async () => {
+  const user = userEvent.setup();
+  state.isAuth = false;
+  render(<SupportPanel betaActive={false} />);
+
+  await user.click(screen.getByRole('button', { name: 'Поддержка' }));
+
+  expect(screen.getByRole('link', { name: 'Войти для поддержки' })).toHaveAttribute('href', '/login?from=support');
+  expect(screen.queryByLabelText('Сообщения поддержки')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Сообщение команде поддержки')).not.toBeInTheDocument();
+  expect(state.conversationQuery).toHaveBeenLastCalledWith(undefined, false);
+  expect(state.sendMessage).not.toHaveBeenCalled();
 });

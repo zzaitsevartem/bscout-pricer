@@ -18,16 +18,11 @@ vi.mock('./DeviceTracking', () => ({ DeviceTracking: () => null }));
 vi.mock('./TrackingOverview', () => ({ TrackingOverview: () => null }));
 vi.mock('./QuickAccess', () => ({ QuickAccess: () => null }));
 vi.mock('./NotificationsFeed', () => ({ NotificationsFeed: () => null }));
-vi.mock('@/widgets/SupportPanel/ui/SupportPanel', () => ({
-  SupportPanel: ({ betaActive }: { betaActive: boolean }) => (
-    <div data-testid="support-panel" data-beta-active={betaActive} />
-  ),
-}));
 
 afterEach(() => vi.clearAllMocks());
 
-it('mounts support for a signed-in account without active beta access', () => {
+it('does not mount a second support panel inside the home content', () => {
   render(<AuthorizedHome />);
 
-  expect(screen.getByTestId('support-panel')).toHaveAttribute('data-beta-active', 'false');
+  expect(screen.queryByTestId('support-panel')).not.toBeInTheDocument();
 });

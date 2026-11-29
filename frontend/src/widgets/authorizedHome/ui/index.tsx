@@ -13,7 +13,6 @@ import { DeviceTracking } from './DeviceTracking';
 import { TrackingOverview } from './TrackingOverview';
 import { QuickAccess } from './QuickAccess';
 import { NotificationsFeed } from './NotificationsFeed';
-import { SupportPanel } from '@/widgets/SupportPanel/ui/SupportPanel';
 
 export const AuthorizedHome: React.FC = () => {
   const isAuth = useUnit($isAuth);
@@ -30,7 +29,6 @@ export const AuthorizedHome: React.FC = () => {
       {access?.effective_plan === 'advanced' && <DeviceTracking />}
       <QuickAccess used={usage?.used} />
       <NotificationsFeed />
-      <SupportPanel betaActive={Boolean(access?.beta?.active)} />
     </>
   );
 };

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useUnit } from 'effector-react';
+import Link from 'next/link';
 import { $isAuth } from '@/shared/config/store';
 import { useMe } from '@/models/user';
 import {
@@ -153,7 +154,9 @@ export function SupportPanel({ betaActive }: { betaActive: boolean }) {
           <header className="flex items-center justify-between gap-3 border-b border-border-light-subtle px-5 py-4">
             <div>
               <h2 className="m-0 text-lg font-semibold text-slate">Поддержка</h2>
-              <p className="m-0 text-sm text-body-muted">Сообщения доступны только вам и команде</p>
+              <p className="m-0 text-sm text-body-muted">
+                {isAuth ? 'Сообщения доступны только вам и команде' : 'Войдите, чтобы написать команде поддержки'}
+              </p>
             </div>
             <button ref={closeButtonRef} type="button" className="btn-icon h-9 w-9" aria-label="Закрыть поддержку" onClick={closePanel}>×</button>
           </header>
@@ -162,7 +165,12 @@ export function SupportPanel({ betaActive }: { betaActive: boolean }) {
             {betaActive && <button type="button" className={view === 'feedback' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setView('feedback')}>Закрытый отзыв</button>}
           </div>
 
-          {view !== 'feedback' || !betaActive ? (
+          {!isAuth ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
+              <p className="m-0 text-sm text-body">Войдите в аккаунт, чтобы написать команде поддержки.</p>
+              <Link href="/login?from=support" className="btn-primary w-full">Войти для поддержки</Link>
+            </div>
+          ) : view !== 'feedback' || !betaActive ? (
             <>
               <div
                 ref={messageListRef}
